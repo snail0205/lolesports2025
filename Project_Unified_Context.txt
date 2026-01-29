@@ -1,0 +1,4412 @@
+================================================================================
+PART 1: PROJECT OVERVIEW & ARCHITECTURE
+================================================================================
+
+# Project Context: GreenSpace (Pet/Plant Info Site)
+
+## 1. Project Overview
+- **Type**: Static Site / SPA Hybrid
+- **Domain**: Plant care, gardening, and pet safety (nursery/vet finding).
+- **Tech Stack**: 
+  - **Framework**: React 18
+  - **Language**: TypeScript
+  - **Build Tool**: Vite
+  - **Styling**: Tailwind CSS + Shadcn UI (Radix UI)
+  - **Animation**: Framer Motion
+  - **Routing**: React Router DOM v6
+  - **Deployment**: Static HTML Generation (SSG) via custom Puppeteer script
+
+## 2. Directory Structure
+```
+src/
+├── components/
+│   ├── layout/         # Header, Footer
+│   ├── articles/       # ArticleCard
+│   ├── home/           # FeaturedArticles, Hero
+│   ├── ui/             # Shadcn UI primitives (Button, Input, etc.)
+│   └── ScrollToTop.tsx # Handles scroll restoration on route change
+├── data/
+│   └── articles.json   # Main content database (JSON-based CMS)
+├── hooks/
+│   ├── use-mobile.tsx
+│   ├── use-toast.ts
+│   └── use-favorites.tsx # LocalStorage based favorites system
+├── pages/
+│   ├── Index.tsx       # Homepage
+│   ├── ArticlePage.tsx # Dynamic article detail (supports slug & id)
+│   ├── CategoryPage.tsx# Dynamic category listing
+│   └── ...             # Other static pages (About, Contact, etc.)
+├── types/
+│   └── article.ts      # TypeScript interfaces for data models
+├── App.tsx             # Main Router configuration
+└── main.tsx            # Entry point
+scripts/
+└── prerender.js        # Node.js + Puppeteer script for static HTML generation
+```
+
+## 3. Key Architectural Patterns
+
+### A. Routing & URLs
+- **Pattern**: `/article/:slug`
+- **Implementation**: `App.tsx` defines the route. `ArticlePage.tsx` handles looking up articles by `slug` (priority) or `article_id` (fallback).
+- **Slug Generation**: Pre-calculated in `articles.json`.
+
+### B. Data Management
+- **Source**: Static JSON file (`src/data/articles.json`).
+- **Fetching**: Direct import in components. Simulated async delay in some components (`CategoryPage`) for UX feel.
+- **State**:
+  - `Favorites`: Managed via `useFavorites` hook (persisted in `localStorage`).
+  - `Search/Filter`: Local component state.
+
+### C. Build System (Hybrid SSG)
+- **Dev Mode**: Standard Vite SPA.
+- **Production**:
+  1. `npm run build`: Generates standard SPA assets.
+  2. `npm run prerender`: Spawns a local server and uses Puppeteer to crawl all routes defined in `articles.json` + static routes.
+  3. **Output**: Static `index.html` files for every route in `dist/`, enabling full SEO.
+
+## 4. Key Data Models
+
+### Article Interface (`src/types/article.ts`)
+```typescript
+interface Article {
+  article_id: string;
+  title: string;
+  slug?: string;       // URL-friendly identifier
+  subtitle: string;
+  author: string;
+  publish_date: string;
+  read_time: string;
+  category: string;
+  subcategory?: string;
+  image_url: string;
+  content: string;     // HTML string or long text
+  tags: string[];
+  // ...
+}
+```
+
+## 5. Recent Features Implemented
+1. **Slug URLs**: Converted from ID-based to Title-based URLs for SEO.
+2. **Scroll Restoration**: `ScrollToTop` component ensures pages start at the top on navigation.
+3. **Active Nav Highlighting**: `Header.tsx` visually indicates current section.
+4. **Static Prerendering**: Custom script to generate static HTML for all pages.
+
+
+================================================================================
+PART 2: CORE CODEBASE (Simplified - Boilerplate Removed)
+================================================================================
+
+
+==================================================
+FILE: package.json
+==================================================
+{
+  "name": "vite_react_shadcn_ts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:dev": "vite build --mode development",
+    "prerender": "node scripts/prerender.js",
+    "build:static": "npm run build && npm run prerender",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.2.8",
+    "@fontsource/dm-serif-display": "^5.2.8",
+    "@hookform/resolvers": "^3.10.0",
+    "@radix-ui/react-accordion": "^1.2.11",
+    "@radix-ui/react-alert-dialog": "^1.1.14",
+    "@radix-ui/react-aspect-ratio": "^1.1.7",
+    "@radix-ui/react-avatar": "^1.1.10",
+    "@radix-ui/react-checkbox": "^1.3.2",
+    "@radix-ui/react-collapsible": "^1.1.11",
+    "@radix-ui/react-context-menu": "^2.2.15",
+    "@radix-ui/react-dialog": "^1.1.14",
+    "@radix-ui/react-dropdown-menu": "^2.1.15",
+    "@radix-ui/react-hover-card": "^1.1.14",
+    "@radix-ui/react-label": "^2.1.7",
+    "@radix-ui/react-menubar": "^1.1.15",
+    "@radix-ui/react-navigation-menu": "^1.2.13",
+    "@radix-ui/react-popover": "^1.1.14",
+    "@radix-ui/react-progress": "^1.1.7",
+    "@radix-ui/react-radio-group": "^1.3.7",
+    "@radix-ui/react-scroll-area": "^1.2.9",
+    "@radix-ui/react-select": "^2.2.5",
+    "@radix-ui/react-separator": "^1.1.7",
+    "@radix-ui/react-slider": "^1.3.5",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-switch": "^1.2.5",
+    "@radix-ui/react-tabs": "^1.1.12",
+    "@radix-ui/react-toast": "^1.2.14",
+    "@radix-ui/react-toggle": "^1.1.9",
+    "@radix-ui/react-toggle-group": "^1.1.10",
+    "@radix-ui/react-tooltip": "^1.2.7",
+    "@tanstack/react-query": "^5.90.12",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "date-fns": "^3.6.0",
+    "embla-carousel-react": "^8.6.0",
+    "framer-motion": "^12.23.25",
+    "input-otp": "^1.4.2",
+    "lucide-react": "^0.462.0",
+    "next-themes": "^0.3.0",
+    "puppeteer": "^24.36.0",
+    "react": "^18.3.1",
+    "react-day-picker": "^8.10.1",
+    "react-dom": "^18.3.1",
+    "react-helmet-async": "^2.0.5",
+    "react-hook-form": "^7.61.1",
+    "react-resizable-panels": "^2.1.9",
+    "react-router-dom": "^6.30.1",
+    "recharts": "^2.15.4",
+    "sonner": "^1.7.4",
+    "tailwind-merge": "^2.6.0",
+    "tailwindcss-animate": "^1.0.7",
+    "vaul": "^0.9.9",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.32.0",
+    "@tailwindcss/typography": "^0.5.16",
+    "@types/node": "^22.16.5",
+    "@types/react": "^18.3.23",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react-swc": "^3.11.0",
+    "autoprefixer": "^10.4.21",
+    "eslint": "^9.32.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "eslint-plugin-tailwindcss": "^3.18.2",
+    "globals": "^15.15.0",
+    "lovable-tagger": "^1.1.11",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.38.0",
+    "vite": "^5.4.19"
+  }
+}
+
+
+==================================================
+FILE: scripts/prerender.js
+==================================================
+import puppeteer from 'puppeteer';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { spawn } from 'child_process';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+const distDir = path.resolve(rootDir, 'dist');
+const articlesPath = path.resolve(rootDir, 'src/data/articles.json');
+
+// Read articles to get slugs
+let articles = [];
+try {
+  const fileContent = fs.readFileSync(articlesPath, 'utf-8');
+  articles = JSON.parse(fileContent);
+} catch (e) {
+  console.error('Error reading articles.json:', e);
+}
+
+const slugs = articles.map(a => a.slug || a.article_id);
+
+// Define known routes
+const routes = [
+  '/',
+  '/articles',
+  '/plant-doctor',
+  '/find-nursery',
+  '/favorites',
+  '/about',
+  '/contact',
+  '/privacy-policy',
+  '/terms-of-service',
+  '/browse-plants',
+  '/botanists',
+  // Known categories from CategoryPage.tsx
+  '/category/indoor',
+  '/category/succulents',
+  '/category/care',
+  '/category/pest-control',
+  '/category/propagation',
+  '/category/light',
+  '/category/tools',
+  '/category/beginners'
+];
+
+// Add article routes
+slugs.forEach(slug => {
+  if (slug) routes.push(`/article/${slug}`);
+});
+
+const serverPort = 4173;
+
+async function run() {
+  console.log(`Starting prerendering for ${routes.length} routes...`);
+
+  // Start server
+  console.log('Starting preview server...');
+  const server = spawn('npm', ['run', 'preview', '--', '--port', serverPort], {
+    cwd: rootDir,
+    shell: true,
+    stdio: 'pipe' 
+  });
+
+  let serverReady = false;
+  
+  // Wait for server to be ready
+  await new Promise((resolve) => {
+    server.stdout.on('data', (data) => {
+      const output = data.toString();
+      // console.log('[Server]:', output);
+      if (output.includes('Local:') && !serverReady) {
+        serverReady = true;
+        resolve();
+      }
+    });
+    
+    // Also listen to stderr just in case
+    server.stderr.on('data', (data) => {
+      // console.error('[Server Error]:', data.toString());
+    });
+
+    // Fallback timeout
+    setTimeout(() => {
+        if (!serverReady) {
+            console.log('Timeout waiting for server, assuming it is ready...');
+            resolve();
+        }
+    }, 10000);
+  });
+  console.log('Server started.');
+
+  const browser = await puppeteer.launch({
+    headless: "new",
+    args: ['--no-sandbox', '--disable-setuid-sandbox']
+  });
+  const page = await browser.newPage();
+
+  // Set viewport to desktop to ensure all content is rendered (some might be hidden on mobile)
+  await page.setViewport({ width: 1280, height: 800 });
+
+  let successCount = 0;
+  let failCount = 0;
+
+  for (const route of routes) {
+    const url = `http://localhost:${serverPort}${route}`;
+    // console.log(`Prerendering: ${route}`);
+
+    try {
+      // Navigate and wait for network idle to ensure data fetching is done
+      const response = await page.goto(url, { waitUntil: 'networkidle0', timeout: 30000 });
+      
+      if (response.status() !== 200) {
+        console.warn(`Warning: ${route} returned status ${response.status()}`);
+      }
+
+      // Add a small delay to ensure any animations/rendering settles
+      // Especially for CategoryPage which has a simulated delay
+      if (route.includes('/category/') || route.includes('/article/')) {
+          await new Promise(r => setTimeout(r, 1000));
+      }
+
+      const html = await page.content();
+      
+      // Determine output path
+      let relativePath = route.substring(1);
+      if (relativePath === '') relativePath = ''; // Root
+      
+      const outputDir = path.join(distDir, relativePath);
+      
+      if (!fs.existsSync(outputDir)) {
+        fs.mkdirSync(outputDir, { recursive: true });
+      }
+      
+      fs.writeFileSync(path.join(outputDir, 'index.html'), html);
+      successCount++;
+      process.stdout.write('.'); // Progress indicator
+    } catch (e) {
+      console.error(`\nFailed to prerender ${route}:`, e.message);
+      failCount++;
+    }
+  }
+
+  console.log(`\nPrerendering completed. Success: ${successCount}, Failed: ${failCount}`);
+
+  await browser.close();
+  
+  // Kill server
+  if (process.platform === 'win32') {
+      spawn("taskkill", ["/pid", server.pid, '/f', '/t']);
+  } else {
+      server.kill();
+  }
+  
+  process.exit(0);
+}
+
+run();
+
+
+==================================================
+FILE: src/App.tsx
+==================================================
+import { Toaster } from "@/components/ui/toaster";
+import { Toaster as Sonner } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import ScrollToTop from "./components/ScrollToTop";
+import Index from "./pages/Index";
+import ArticlePage from "./pages/ArticlePage";
+import ArticlesPage from "./pages/ArticlesPage";
+import PlantDoctorPage from "./pages/PlantDoctorPage";
+import FindNurseryPage from "./pages/FindNurseryPage";
+import BotanistsPage from "./pages/BotanistsPage";
+import BrowsePlantsPage from "./pages/BrowsePlantsPage";
+
+import CategoryPage from "./pages/CategoryPage";
+import ContactPage from "./pages/ContactPage";
+import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
+import TermsOfServicePage from "./pages/TermsOfServicePage";
+import NotFound from "./pages/NotFound";
+import FavoritesPage from "./pages/FavoritesPage";
+import AboutPage from "./pages/AboutPage";
+
+// Create a client
+const queryClient = new QueryClient();
+
+// Page transition component
+const AnimatedRoutes = () => {
+  const location = useLocation();
+  
+  return (
+    <AnimatePresence mode="wait">
+      <Routes key={location.pathname}>
+        <Route path="/" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <Index />
+          </motion.div>
+        } />
+        <Route path="/articles" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <ArticlesPage />
+          </motion.div>
+        } />
+        <Route path="/category/:category" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <CategoryPage />
+          </motion.div>
+        } />
+        <Route path="/article/:slug" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <ArticlePage />
+          </motion.div>
+        } />
+        <Route path="/plant-doctor" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <PlantDoctorPage />
+          </motion.div>
+        } />
+        <Route path="/find-nursery" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <FindNurseryPage />
+          </motion.div>
+        } />
+        <Route path="/botanists" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <BotanistsPage />
+          </motion.div>
+        } />
+        <Route path="/browse-plants" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <BrowsePlantsPage />
+          </motion.div>
+        } />
+
+        <Route path="/contact" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <ContactPage />
+          </motion.div>
+        } />
+        <Route path="/favorites" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <FavoritesPage />
+          </motion.div>
+        } />
+        <Route path="/about" element={
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4 }}
+          >
+            <AboutPage />
+          </motion.div>
+        } />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </AnimatePresence>
+  );
+};
+
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <TooltipProvider>
+      <Toaster />
+      <Sonner />
+      <BrowserRouter>
+        <ScrollToTop />
+        <AnimatedRoutes />
+      </BrowserRouter>
+    </TooltipProvider>
+  </QueryClientProvider>
+);
+
+export default App;
+
+
+==================================================
+FILE: src/main.tsx
+==================================================
+import { createRoot } from "react-dom/client";
+import { HelmetProvider } from "react-helmet-async";
+import App from "./App.tsx";
+import "./index.css";
+
+createRoot(document.getElementById("root")!).render(
+  <HelmetProvider>
+    <App />
+  </HelmetProvider>
+);
+
+
+==================================================
+FILE: src/components/ScrollToTop.tsx
+==================================================
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+
+export default function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
+
+==================================================
+FILE: src/components/articles/ArticleCard.tsx
+==================================================
+import { Link } from "react-router-dom";
+import { Clock, User, Calendar, ArrowRight, Heart } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import type { Article } from "@/types/article";
+import { useFavorites } from "@/hooks/use-favorites";
+
+// More flexible category badge mapping
+const categoryBadgeVariants: Record<string, "dog" | "cat" | "nutrition" | "training" | "emergency" | "senior" | "default"> = {
+  "Dog Health": "dog",
+  "Cat Behavior": "cat",
+  "Cat Care": "cat",
+  "Pet Nutrition": "nutrition",
+  "Dog Training": "training",
+  "Training": "training",
+  "Behavior & Training": "training",
+  "First Aid": "emergency",
+  "Emergency Care": "emergency",
+  "Senior Pets": "senior",
+  "Senior Pet Care": "senior",
+  "Multi-Pet Households": "default",
+  "New Pet Guide": "default",
+};
+
+export function ArticleCard({ article, variant = "default" }: { article: Article; variant?: "default" | "featured" | "compact" }) {
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const favorite = isFavorite(article.article_id);
+  
+  // Enhanced category-based styling
+  const categoryConfig: Record<string, { color: string; emoji: string }> = {
+    "Cat Care": { color: "bg-blue-100 text-blue-800 border-blue-200", emoji: "🐱" },
+    "Dog Training": { color: "bg-green-100 text-green-800 border-green-200", emoji: "🐶" },
+    "Pet Nutrition": { color: "bg-yellow-100 text-yellow-800 border-yellow-200", emoji: "🍎" },
+    "Dog Health": { color: "bg-purple-100 text-purple-800 border-purple-200", emoji: "🏥" },
+    "Cat Behavior": { color: "bg-pink-100 text-pink-800 border-pink-200", emoji: "😺" },
+    "First Aid": { color: "bg-red-100 text-red-800 border-red-200", emoji: "🩹" },
+    "Senior Pets": { color: "bg-gray-100 text-gray-800 border-gray-200", emoji: "👵" },
+    "Multi-Pet Households": { color: "bg-indigo-100 text-indigo-800 border-indigo-200", emoji: "👨‍👩‍👧‍👦" },
+    "New Pet Guide": { color: "bg-teal-100 text-teal-800 border-teal-200", emoji: "📚" }
+  };
+
+  const config = categoryConfig[article.category] || { 
+    color: "bg-gray-100 text-gray-800 border-gray-200", 
+    emoji: "🐾" 
+  };
+
+  // Compact variant for sidebar or list views
+  if (variant === "compact") {
+    return (
+      <div className="group flex gap-3 p-3 transition-all duration-300 hover:bg-secondary/50 hover:shadow-sm hover:translate-x-1">
+        <Link to={`/article/${article.slug || article.article_id}`} className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 mb-1.5">
+            {article.image ? (
+              <img src={article.image} alt="" className="h-6 w-6 rounded object-cover" />
+            ) : (
+              <span className="text-base">{config.emoji}</span>
+            )}
+            <div className={`inline-flex items-center border px-3 py-0.5 text-xs font-medium ${config.color}`}>
+              {article.category}
+            </div>
+          </div>
+          <h3 className="mb-1.5 line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-primary">
+            {article.title}
+          </h3>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Clock className="size-3" />
+              {article.read_time} min read
+            </span>
+          </div>
+          <h4 className="text-sm font-medium leading-snug group-hover:text-primary transition-colors line-clamp-2">
+            {article.title}
+          </h4>
+        </Link>
+        <button
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleFavorite(article);
+          }}
+          className={`text-xs p-1.5 hover:bg-secondary rounded-full transition-colors ${favorite ? 'text-red-500' : 'text-muted-foreground hover:text-foreground'}`}
+          title={favorite ? "Remove from favorites" : "Add to favorites"}
+        >
+          <Heart className={`h-4 w-4 ${favorite ? 'fill-red-500' : ''}`} />
+        </button>
+      </div>
+    );
+  }
+
+  // Featured variant for Hero sections
+  if (variant === "featured") {
+    return (
+      <div className="group relative h-full overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:shadow-md">
+        <div className="absolute top-4 right-4 z-10">
+          <button 
+            onClick={(e) => {
+              e.preventDefault();
+              toggleFavorite(article);
+            }}
+            className="rounded-full bg-background/80 p-2 text-muted-foreground backdrop-blur-sm transition-colors hover:text-red-500"
+          >
+            <Heart className={`h-5 w-5 ${favorite ? "fill-red-500 text-red-500" : ""}`} />
+          </button>
+        </div>
+        <div className="flex h-full flex-col">
+          <div className="aspect-video w-full overflow-hidden bg-muted">
+            {article.image ? (
+              <img 
+                src={article.image} 
+                alt={article.title} 
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" 
+              />
+            ) : (
+              /* Placeholder for featured image */
+              <div className={`h-full w-full flex items-center justify-center text-4xl ${config.color.split(' ')[0]}`}>
+                  {config.emoji}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-1 flex-col p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <Badge variant="outline" className={`${config.color} border-transparent`}>
+                {article.category}
+              </Badge>
+              <span className="text-xs text-muted-foreground">•</span>
+              <span className="text-xs text-muted-foreground">{article.published_date}</span>
+            </div>
+            <Link to={`/article/${article.slug || article.article_id}`} className="mb-3 block">
+              <h3 className="font-serif text-2xl font-bold leading-tight group-hover:text-primary transition-colors">
+                {article.title}
+              </h3>
+            </Link>
+            <p className="mb-6 text-muted-foreground line-clamp-3 flex-1">
+              {article.meta_description}
+            </p>
+            <div className="flex items-center justify-between mt-auto">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <User className="h-4 w-4" />
+                <span>{article.author}</span>
+              </div>
+              <Link 
+                to={`/article/${article.slug || article.article_id}`}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:gap-2 transition-all"
+              >
+                Read Article <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Default card variant
+  return (
+    <div className="group flex flex-col h-full rounded-xl border border-border bg-card overflow-hidden transition-all duration-300 hover:shadow-md hover:-translate-y-1">
+      <div className="aspect-[1.6/1] w-full overflow-hidden bg-muted relative">
+        <div className="absolute top-3 right-3 z-10">
+          <button 
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleFavorite(article);
+            }}
+            className="rounded-full bg-background/80 p-1.5 text-muted-foreground backdrop-blur-sm transition-colors hover:text-red-500"
+          >
+            <Heart className={`h-4 w-4 ${favorite ? "fill-red-500 text-red-500" : ""}`} />
+          </button>
+        </div>
+        {article.image ? (
+          <img 
+            src={article.image} 
+            alt={article.title} 
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" 
+          />
+        ) : (
+          <div className={`h-full w-full flex items-center justify-center text-5xl transition-transform duration-500 group-hover:scale-105 ${config.color.split(' ')[0]}`}>
+            {config.emoji}
+          </div>
+        )}
+      </div>
+      
+      <div className="flex flex-col flex-1 p-5">
+        <div className="flex items-center gap-2 mb-3">
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium border ${config.color}`}>
+            {article.category}
+          </span>
+          <span className="text-xs text-muted-foreground flex items-center gap-1 ml-auto">
+            <Clock className="h-3 w-3" /> {article.read_time}
+          </span>
+        </div>
+        
+        <Link to={`/article/${article.slug || article.article_id}`} className="block mb-2">
+          <h3 className="font-serif text-lg font-bold leading-snug group-hover:text-primary transition-colors line-clamp-2">
+            {article.title}
+          </h3>
+        </Link>
+        
+        <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
+          {article.meta_description}
+        </p>
+        
+        <div className="flex items-center justify-between pt-4 border-t border-border mt-auto">
+          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+            <Calendar className="h-3 w-3" /> {article.published_date}
+          </span>
+          <Link 
+            to={`/article/${article.slug || article.article_id}`}
+            className="text-xs font-semibold text-primary flex items-center gap-1 group-hover/link:gap-2"
+          >
+            Read <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+==================================================
+FILE: src/components/home/CategoryGrid.tsx
+==================================================
+import { Link } from "react-router-dom";
+import { 
+  Leaf, 
+  Droplets, 
+  Sun, 
+  Scissors, 
+  Bug, 
+  Sprout,
+  Flower2,
+  Shovel
+} from "lucide-react";
+import AnimatedOnScroll from "@/components/ui/AnimatedOnScroll";
+import articles from "@/data/articles.json";
+
+const getArticleCount = (categoryTitle: string) => {
+  return articles.filter(a => a.category === categoryTitle).length;
+};
+
+const categories = [
+  { 
+    icon: Leaf, 
+    title: "Indoor Plants", 
+    description: "Best foliage plants for every room in your home", 
+    href: "/category/indoor", 
+    color: "bg-green-100 text-green-700",
+    articles: getArticleCount("Indoor Plants"),
+  },
+  { 
+    icon: Flower2, 
+    title: "Succulents", 
+    description: "Low-maintenance desert beauties for sunny spots", 
+    href: "/category/succulents", 
+    color: "bg-emerald-100 text-emerald-700",
+    articles: getArticleCount("Succulents"),
+  },
+  { 
+    icon: Droplets, 
+    title: "Plant Care", 
+    description: "Watering, fertilizing, and humidity guides", 
+    href: "/category/care", 
+    color: "bg-blue-100 text-blue-700",
+    articles: getArticleCount("Plant Care"),
+  },
+  { 
+    icon: Bug, 
+    title: "Pest Control", 
+    description: "Identify and treat common houseplant pests", 
+    href: "/category/pest-control", 
+    color: "bg-red-100 text-red-700",
+    articles: getArticleCount("Pest Control"),
+  },
+  { 
+    icon: Scissors, 
+    title: "Propagation", 
+    description: "Multiply your collection for free with cuttings", 
+    href: "/category/propagation", 
+    color: "bg-purple-100 text-purple-700",
+    articles: getArticleCount("Propagation"),
+  },
+  { 
+    icon: Sun, 
+    title: "Light Guide", 
+    description: "Understanding direct vs indirect light", 
+    href: "/category/light", 
+    color: "bg-yellow-100 text-yellow-700",
+    articles: getArticleCount("Light Guide"),
+  },
+  { 
+    icon: Sprout, 
+    title: "New Plant Parent", 
+    description: "Essential tips for beginners", 
+    href: "/category/beginners", 
+    color: "bg-teal-100 text-teal-700",
+    articles: getArticleCount("New Plant Parent"),
+  },
+  { 
+    icon: Shovel, 
+    title: "Tools & Soil", 
+    description: "The best potting mixes and gear", 
+    href: "/category/tools", 
+    color: "bg-orange-100 text-orange-700",
+    articles: getArticleCount("Tools & Soil"),
+  },
+];
+
+export function CategoryGrid() {
+  return (
+    <section className="py-14 md:py-18 bg-background">
+      <div className="container">
+        {/* Section Header */}
+        <div className="text-center mb-10">
+          <h2 className="font-serif text-2xl md:text-3xl text-foreground mb-4">
+            Browse by Category
+          </h2>
+          <p className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto">
+            Everything you need to know to become a confident plant parent.
+          </p>
+        </div>
+
+        {/* Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+          {categories.map((category, index) => (
+            <AnimatedOnScroll key={category.title} duration={0.5} delay={0.1 + index * 0.05}>
+              <Link
+                to={category.href}
+                className="group flex flex-col p-6 h-full rounded-xl border border-border bg-card transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-green-200"
+              >
+                <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-300 group-hover:scale-110 ${category.color}`}>
+                  <category.icon className="h-6 w-6" />
+                </div>
+                
+                <h3 className="mb-2 font-serif text-lg font-bold text-foreground group-hover:text-green-700 transition-colors">
+                  {category.title}
+                </h3>
+                
+                <p className="mb-4 text-sm text-muted-foreground flex-1">
+                  {category.description}
+                </p>
+                
+                <div className="mt-auto flex items-center justify-between text-xs font-medium text-muted-foreground">
+                  <span>{category.articles} Articles</span>
+                  <span className="opacity-0 -translate-x-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0 text-green-600">
+                    Explore →
+                  </span>
+                </div>
+              </Link>
+            </AnimatedOnScroll>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+==================================================
+FILE: src/components/home/FeaturedArticles.tsx
+==================================================
+import { ArticleCard } from "@/components/articles/ArticleCard";
+import { Button } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import AnimatedOnScroll from "@/components/ui/AnimatedOnScroll";
+import type { Article } from "@/types/article";
+
+interface FeaturedArticlesProps {
+  articles: Article[];
+}
+
+export function FeaturedArticles({ articles }: FeaturedArticlesProps) {
+  const featuredArticle = articles[0];
+  const gridArticles = articles.slice(1, 5);
+  const sideArticles = articles.slice(5, 8);
+
+  return (
+    <section className="py-14 md:py-18 bg-gradient-to-b from-secondary/20 to-background">
+      <div className="container">
+        {/* Section Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
+          <div>
+            <h2 className="font-serif text-2xl md:text-3xl text-foreground mb-2">
+              Latest Plant Care Articles
+            </h2>
+            <p className="text-sm md:text-base text-muted-foreground">
+              Expert-reviewed advice for your indoor garden's health and growth
+            </p>
+          </div>
+          <Button variant="outline" asChild className="group">
+            <Link to="/articles" className="flex items-center gap-2 text-sm py-2 px-4">
+              All Articles
+              <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </Button>
+        </div>
+
+        {/* Featured Layout */}
+        <div className="grid lg:grid-cols-3 gap-4 md:gap-5">
+          {/* Main Column */}
+          <div className="lg:col-span-2 space-y-5">
+            {/* Featured Article */}
+            {featuredArticle && (
+              <AnimatedOnScroll duration={0.6} delay={0.1}>
+                <ArticleCard article={featuredArticle} variant="featured" />
+              </AnimatedOnScroll>
+            )}
+
+            {/* Grid Articles */}
+            <div className="grid sm:grid-cols-2 gap-4 md:gap-5">
+              {gridArticles.map((article, index) => (
+                <AnimatedOnScroll key={article.article_id} duration={0.6} delay={0.2 + index * 0.1}>
+                  <ArticleCard article={article} />
+                </AnimatedOnScroll>
+              ))}
+            </div>
+          </div>
+
+          {/* Sidebar */}
+          <div className="space-y-4">
+            <AnimatedOnScroll duration={0.6} delay={0.3}>
+              <div className="bg-white rounded-lg border border-border p-4">
+                <h3 className="font-medium text-base text-foreground mb-3">
+                  Popular Resources
+                </h3>
+                <div className="divide-y divide-border">
+                  {sideArticles.map((article, index) => (
+                    <div key={article.article_id} className="py-2.5 first:pt-0 last:pb-0">
+                      <ArticleCard article={article} variant="compact" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </AnimatedOnScroll>
+
+            {/* Newsletter CTA - More subtle */}
+            <AnimatedOnScroll duration={0.6} delay={0.4}>
+              <div className="bg-white rounded-lg border border-primary/20 p-4">
+                <h3 className="font-medium text-base text-foreground mb-2">Get Expert Tips</h3>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Weekly plant care advice delivered to your inbox.
+                </p>
+                <div className="space-y-2">
+                  <input
+                    type="email"
+                    placeholder="Your email address"
+                    className="w-full h-9 px-3 rounded-md border border-border text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                  <Button variant="default" className="w-full text-xs py-2">
+                    Subscribe
+                  </Button>
+                </div>
+              </div>
+            </AnimatedOnScroll>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+==================================================
+FILE: src/components/home/HeroSection.tsx
+==================================================
+import { Search, Stethoscope, BookOpen, Shield, Calendar, Award, Leaf, Sprout, CloudRain } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+
+export function HeroSection() {
+  return (
+    <section className="relative overflow-hidden bg-gradient-to-br from-green-50 to-emerald-50">
+      {/* Background Pattern */}
+      <div className="absolute inset-0 z-0 opacity-5 pattern-grid-lg text-green-900" />
+      
+      <div className="container relative z-10 py-16 md:py-20 lg:py-24">
+        <div className="max-w-3xl mx-auto text-center">
+          {/* Trust Badge */}
+          <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-green-100 text-green-800 text-sm font-medium mb-6 animate-fade-in border border-green-200">
+            <Leaf className="h-4 w-4" />
+            Grow your own urban jungle
+          </div>
+
+          {/* Heading */}
+          <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl text-foreground leading-relaxed mb-8 animate-slide-up">
+            Expert Plant Care Guides for Thriving Greenery
+          </h1>
+
+          {/* Subheading */}
+          <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto mb-10 animate-slide-up" style={{ animationDelay: "0.1s" }}>
+            From succulents to tropicals, discover how to keep your indoor garden flourishing with our botanist-approved advice.
+          </p>
+
+          {/* Search Bar */}
+          <div className="max-w-3xl mx-auto mb-12 animate-slide-up" style={{ animationDelay: "0.2s" }}>
+            <div className="flex flex-wrap justify-center gap-2 mt-4">
+              <Button size="lg" className="bg-green-600 hover:bg-green-700" asChild>
+                <Link to="/browse-plants">
+                  Browse Plants
+                </Link>
+              </Button>
+              <Button variant="outline" size="lg" className="border-green-200 hover:bg-green-50 text-green-800">
+                Plant Doctor
+              </Button>
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Popular: <span className="text-green-700 font-medium">greenspace health</span>, <span className="text-green-700 font-medium">greenspace landscaping</span>, <span className="text-green-700 font-medium">williams mill greenspace</span>
+            </p>
+          </div>
+
+          {/* Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-slide-up" style={{ animationDelay: "0.3s" }}>
+             {[
+               { icon: Sprout, label: "Beginner Friendly", value: "Start Here" },
+               { icon: CloudRain, label: "Watering Guides", value: "Expert Tips" },
+               { icon: Award, label: "Botanist Verified", value: "Accurate Info" }
+             ].map((stat, index) => (
+              <div key={index} className="flex flex-col items-center p-6 rounded-lg bg-white/60 backdrop-blur-sm border border-green-100 shadow-sm hover:shadow-md transition-all">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700 mb-4">
+                  <stat.icon className="h-6 w-6" />
+                </div>
+                <div className="font-semibold text-lg text-green-900">{stat.label}</div>
+                <div className="text-sm text-muted-foreground">{stat.value}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+==================================================
+FILE: src/components/home/TrustSection.tsx
+==================================================
+import { Shield, Users, Award, CheckCircle, Leaf } from "lucide-react";
+import AnimatedOnScroll from "@/components/ui/AnimatedOnScroll";
+
+const stats = [
+  { value: "50+", label: "Botanist Experts", icon: Users },
+  { value: "500+", label: "Plant Care Guides", icon: Leaf },
+  { value: "100k+", label: "Happy Gardeners", icon: Users },
+  { value: "5+", label: "Years Growing", icon: Award },
+];
+
+const trustPoints = [
+  "Guides reviewed by certified horticulturists",
+  "Proven care methods for hundreds of species",
+  "Eco-friendly and sustainable gardening tips",
+  "Community-tested solutions for common pests",
+];
+
+export function TrustSection() {
+  return (
+    <section className="bg-gradient-to-b from-green-50/50 to-background py-16 md:py-24">
+      <div className="container">
+        {/* Centered Header */}
+        <div className="mb-16 text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-green-100 px-4 py-1.5 text-sm font-medium text-green-800">
+            <Shield className="size-4" />
+            Expert Verified
+          </div>
+          <h2 className="mx-auto mb-4 max-w-3xl font-serif text-3xl font-semibold text-foreground md:text-4xl lg:text-5xl">
+            Reliable Plant Wisdom
+          </h2>
+          <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
+            Stop guessing and start growing. Our advice is rooted in science and experience.
+          </p>
+        </div>
+
+        <div className="grid items-center gap-12 lg:grid-cols-5">
+          {/* Left Trust Points */}
+          <div className="lg:col-span-3">
+            <div className="grid gap-8 md:grid-cols-2">
+              {trustPoints.map((point, index) => (
+                <AnimatedOnScroll key={index} duration={0.5} delay={0.1 + index * 0.1}>
+                  <div className="flex items-start gap-4">
+                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600">
+                      <CheckCircle className="size-5" />
+                    </div>
+                    <div>
+                      <h3 className="mb-2 text-lg font-medium text-foreground">
+                        {point}
+                      </h3>
+                    </div>
+                  </div>
+                </AnimatedOnScroll>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Stats */}
+          <div className="lg:col-span-2">
+            <div className="grid grid-cols-2 gap-4">
+              {stats.map((stat, index) => (
+                <AnimatedOnScroll key={stat.label} duration={0.5} delay={0.3 + index * 0.1}>
+                  <div
+                    className="rounded-lg border border-border bg-card p-5 transition-all duration-300 hover:shadow-lg hover:border-green-200"
+                  >
+                    <stat.icon className="mb-3 size-6 text-green-600" />
+                    <div className="mb-1 font-serif text-2xl font-bold text-foreground">
+                      {stat.value}
+                    </div>
+                    <div className="text-sm text-muted-foreground">{stat.label}</div>
+                  </div>
+                </AnimatedOnScroll>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+==================================================
+FILE: src/components/layout/Footer.tsx
+==================================================
+import { Link } from "react-router-dom";
+import { Leaf, Facebook, Twitter, Instagram, Youtube } from "lucide-react";
+
+const footerLinks = {
+  "Plant Guides": [
+    { label: "Indoor Plants", href: "/category/indoor" },
+    { label: "Succulents", href: "/category/succulents" },
+    { label: "Plant Doctor", href: "/plant-doctor" },
+    { label: "Pest Control", href: "/articles?category=Pest%20Control" },
+  ],
+  Resources: [
+    { label: "Care Basics", href: "/category/care" },
+    { label: "Propagation", href: "/category/propagation" },
+    { label: "Light Guide", href: "/articles?category=Light" },
+    { label: "Tools", href: "/articles?category=Tools" },
+  ],
+  Company: [
+    { label: "About Us", href: "/about" },
+    { label: "Contact Us", href: "/contact" },
+    { label: "Privacy Policy", href: "/privacy-policy" },
+    { label: "Terms of Service", href: "/terms-of-service" },
+  ],
+};
+
+const socialLinks = [
+  { icon: Facebook, href: "#", label: "Facebook" },
+  { icon: Twitter, href: "#", label: "Twitter" },
+  { icon: Instagram, href: "#", label: "Instagram" },
+  { icon: Youtube, href: "#", label: "Youtube" },
+];
+
+export function Footer() {
+  return (
+    <footer className="bg-green-900 text-white">
+      <div className="container py-12 md:py-16">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-12">
+          {/* Brand */}
+          <div className="col-span-2 md:col-span-1">
+            <Link to="/" className="flex items-center gap-2 mb-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white">
+                <Leaf className="h-5 w-5" />
+              </div>
+              <span className="font-serif text-xl font-medium">GreenSpace</span>
+            </Link>
+            <p className="text-white/80 text-sm leading-relaxed mb-6">
+              Cultivating a greener world, one houseplant at a time. Join our community of plant lovers.
+            </p>
+            <div className="flex gap-3">
+              {socialLinks.map((social) => (
+                <a
+                  key={social.label}
+                  href={social.href}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+                  aria-label={social.label}
+                >
+                  <social.icon className="h-4 w-4" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {/* Links */}
+          {Object.entries(footerLinks).map(([title, links]) => (
+            <div key={title}>
+              <h4 className="font-semibold mb-4 text-sm uppercase tracking-wide text-green-200">
+                {title}
+              </h4>
+              <ul className="space-y-3">
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      to={link.href}
+                      className="text-sm text-white/70 hover:text-white transition-colors"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        {/* Bottom */}
+        <div className="mt-12 pt-8 border-t border-white/10">
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+            <p className="text-sm text-white/60">
+              © {new Date().getFullYear()} GreenSpace. All rights reserved.
+            </p>
+          </div>
+          <p className="mt-4 text-xs text-white/40 text-center sm:text-left">
+            The information provided on this website is for educational purposes only.
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+
+==================================================
+FILE: src/components/layout/Header.tsx
+==================================================
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Search, Menu, X, Heart, Leaf, Shield, BookOpen, Calendar, User, Flower2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { useFavorites } from "@/hooks/use-favorites";
+
+const navLinks = [
+  { label: "Browse Plants", href: "/browse-plants", icon: Leaf },
+  { label: "Plant Doctor", href: "/plant-doctor", icon: Heart },
+  { label: "Care Tips", href: "/category/care", icon: BookOpen },
+  { label: "Experts", href: "/botanists", icon: User },
+  { label: "All Articles", href: "/articles", icon: Calendar },
+];
+
+export function Header() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const { favorites } = useFavorites();
+  const location = useLocation();
+
+  const isActive = (path: string) => {
+    return location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
+  };
+
+  return (
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      <div className="container flex h-16 items-center justify-between gap-4">
+        {/* Logo */}
+        <Link to="/" className="flex shrink-0 items-center gap-2 group">
+          <div className="flex size-10 items-center justify-center bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-lg shadow-md transition-all duration-300 group-hover:scale-105 group-hover:rotate-6">
+            <Leaf className="size-5 transition-transform duration-300 group-hover:scale-110" />
+          </div>
+          <div className="hidden sm:block">
+            <span className="font-serif text-xl font-semibold text-foreground tracking-tight transition-transform duration-300 group-hover:scale-105">
+              GreenSpace
+            </span>
+            <span className="block text-xs text-muted-foreground mt-[-2px] transition-all duration-300 group-hover:text-green-600">
+              Urban Jungle Guide
+            </span>
+          </div>
+        </Link>
+
+        {/* Desktop Navigation */}
+        <nav className="hidden items-center gap-2 lg:flex">
+          {navLinks.map((link, index) => (
+            <Link
+              key={link.href}
+              to={link.href}
+              className={cn(
+                "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 hover:bg-green-50 hover:text-green-700 hover:shadow-sm hover:-translate-y-1",
+                isActive(link.href) 
+                  ? "bg-green-50 text-green-700 shadow-sm" 
+                  : "text-muted-foreground"
+              )}
+            >
+              <link.icon className={cn(
+                "size-4 opacity-80 transition-transform duration-300 hover:scale-110 hover:rotate-12",
+                isActive(link.href) && "scale-110 rotate-12 text-green-700"
+              )} />
+              {link.label}
+              {/* Add subtle visual variations */}
+              {index === 1 && (
+                <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0 bg-green-100 text-green-700 hover:bg-green-200">
+                  New
+                </Badge>
+              )}
+            </Link>
+          ))}
+        </nav>
+
+        {/* Search Bar - Desktop */}
+        <div className="hidden max-w-md flex-1 md:flex items-center gap-2">
+          <div className="relative w-full flex-grow">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              placeholder="Search plants, care tips, problems..."
+              className="h-10 w-full rounded-full border border-input bg-background/80 pl-10 pr-4 text-sm transition-all duration-300 placeholder:text-muted-foreground focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:shadow-md focus:scale-[1.02]"
+            />
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-1.5">
+          {/* Mobile Search Toggle */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setIsSearchOpen(!isSearchOpen)}
+          >
+            <Search className="size-5" />
+          </Button>
+
+          <Link to="/favorites" className="relative">
+            <Button variant="ghost" size="icon" className="hidden sm:flex transition-transform duration-200 hover:scale-110 hover:-translate-y-1">
+              <Heart className={`size-5 transition-transform duration-300 ${favorites.length > 0 ? 'animate-pulse text-red-500 fill-red-500' : ''}`} />
+              {favorites.length > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full h-4 w-4 flex items-center justify-center animate-bounce">
+                  {favorites.length}
+                </span>
+              )}
+            </Button>
+          </Link>
+
+          <Link to="/find-nursery">
+             {/* Reused route for now, logically would be find-shop */}
+            <Button 
+              variant="default" 
+              size="sm" 
+              className="hidden sm:flex bg-green-600 hover:bg-green-700 text-white shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5"
+            >
+              <Shield className="mr-2 size-4" />
+              Find Nursery
+            </Button>
+          </Link>
+
+          {/* Mobile Menu Toggle */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+          >
+            {isMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </Button>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      {isMenuOpen && (
+        <div className="absolute top-16 left-0 w-full bg-background border-b border-border p-4 shadow-lg lg:hidden animate-in slide-in-from-top-5">
+          <nav className="flex flex-col gap-2">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                to={link.href}
+                className={cn(
+                  "flex items-center gap-3 px-4 py-3 rounded-lg transition-colors",
+                  isActive(link.href)
+                    ? "bg-green-50 text-green-700"
+                    : "hover:bg-secondary text-foreground"
+                )}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <div className={cn(
+                  "p-2 rounded-full",
+                  isActive(link.href) ? "bg-green-100 text-green-700" : "bg-secondary text-muted-foreground"
+                )}>
+                  <link.icon className="size-5" />
+                </div>
+                <span className="font-medium">{link.label}</span>
+              </Link>
+            ))}
+            <Link
+              to="/find-vet"
+              className="mt-2 flex items-center gap-3 px-4 py-3 rounded-lg bg-green-600 text-white shadow-sm"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <div className="p-2 rounded-full bg-white/20">
+                <Flower2 className="size-5" />
+              </div>
+              <span className="font-medium">Find Local Plant Shop</span>
+            </Link>
+          </nav>
+        </div>
+      )}
+
+      {/* Mobile Search Bar */}
+      {isSearchOpen && (
+        <div className="absolute top-16 left-0 w-full bg-background border-b border-border p-4 shadow-lg md:hidden animate-in slide-in-from-top-5">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              placeholder="Search plants..."
+              className="h-10 w-full rounded-full border border-input bg-secondary/50 pl-10 pr-4 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+              autoFocus
+            />
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+
+==================================================
+FILE: src/data/articles.json
+==================================================
+[
+  {
+    "article_id": "PLANT_001",
+    "category": "Indoor Plants",
+    "subcategory": "Low Light",
+    "title": "The Ultimate Guide to Snake Plants: Indestructible Greenery",
+    "meta_description": "Learn how to care for Snake Plants (Sansevieria), the perfect low-light indoor plant for beginners.",
+    "image": "/images/SnakePlant-1.jpeg",
+    "content": {
+      "introduction": "The Snake Plant, also known as Sansevieria or Mother-in-Law's Tongue, is one of the most resilient and architectural plants you can grow indoors. Famous for its upright, sword-like leaves and ability to thrive on neglect, it's the perfect starter plant for budding urban gardeners. Most of our beloved indoor plants hail from the tropical understories of rainforests in South America, Southeast Asia, and Africa. In these environments, they receive filtered light through the canopy of taller trees, which explains why they thrive in the indirect light of our homes. Understanding this natural habitat is the key to unlocking their growth potential. The Ultimate Guide to Snake Plants: Indestructible Greenery  scientifically, these plants have evolved specific mechanisms to cope with lower light levels. For instance, many have broad leaves to maximize surface area for photosynthesis. Some, like the Calathea, even move their leaves (nyctinasty) to follow the light source or close up at night to conserve moisture.",
+      "care_overview": {
+        "light": "Thrives in indirect light but can tolerate low light and direct sun.",
+        "water": "Allow soil to dry completely between waterings. Rot prone if overwatered.",
+        "temperature": "Prefers temperatures between 60\u00b0F and 80\u00b0F (15\u00b0C - 27\u00b0C)."
+      },
+      "sections": [
+        {
+          "title": "Why Choose a Snake Plant?",
+          "points": [
+            "**Air Purifying**: NASA studies have shown Snake Plants can remove toxins like formaldehyde and benzene from the air.",
+            "**Low Maintenance**: They can go weeks without water, making them ideal for frequent travelers.",
+            "**Versatile Decor**: Their vertical growth habit makes them perfect for tight corners and modern interiors."
+          ]
+        },
+        {
+          "title": "Common Issues & Solutions",
+          "points": [
+            "**Yellowing Leaves**: Usually a sign of overwatering. Let the soil dry out completely.",
+            "**Wrinkled Leaves**: A sign of underwatering. Give the plant a thorough soak.",
+            "**Falling Over**: May indicate root rot or insufficient light causing weak growth."
+          ]
+        },
+        {
+          "title": "Advanced Humidity Management",
+          "points": [
+            "**The Pebble Tray Method**: Place your pot on a tray filled with pebbles and water. As the water evaporates, it creates a microclimate of humidity around the foliage without rotting the roots.",
+            "**Grouping Plants**: Plants transpire, releasing moisture into the air. Grouping them together creates a shared humid zone that benefits everyone.",
+            "**Humidifiers**: For serious collectors, a cool-mist humidifier is the gold standard. Aim for 50-60% ambient humidity for most tropicals."
+          ]
+        },
+        {
+          "title": "Soil Microbiology 101",
+          "points": [
+            "**Living Soil**: Healthy soil isn't just dirt; it's a living ecosystem. Adding worm castings or mycorrhizal fungi can boost root health significantly.",
+            "**Aeration is Key**: Over time, soil compacts, suffocating roots. Use a chopstick to gently poke holes in the soil (aerating) every few months to restore oxygen flow."
+          ]
+        },
+        {
+          "title": "Seasonal Care Calendar",
+          "points": [
+            "**Spring (Growth Phase)**: This is the time to repot if the plant is root-bound. Start fertilizing at 1/2 strength. Prune leggy growth to encourage bushiness.",
+            "**Summer (Peak)**: Water more frequently as temperatures rise. Rotate the plant weekly for even growth. Watch out for pests that hitchhike on open windows.",
+            "**Fall (Winding Down)**: Reduce watering frequency. Stop fertilizing as days get shorter. Bring any outdoor vacationing plants back inside before temps drop below 55\u00b0F.",
+            "**Winter (Dormancy)**: Most indoor plants go dormant. Water sparingly\u2014only when soil is very dry. Move plants away from cold drafts and heating vents. Dust leaves to maximize light absorption."
+          ]
+        },
+        {
+          "title": "Frequently Asked Questions",
+          "points": [
+            "**Q: How do I know if I'm overwatering?**<br/>**A:** The classic signs are yellowing lower leaves, mushy stems, and a musty smell from the soil. If in doubt, wait. It's easier to revive a dry plant than a drowned one.",
+            "**Q: Why are the tips of my leaves turning brown?**<br/>**A:** This is usually due to low humidity or chemicals in tap water (fluoride/chlorine). Try increasing humidity or switching to distilled water.",
+            "**Q: Can I use garden soil for my indoor plants?**<br/>**A:** No! Garden soil is too heavy and can introduce pests and diseases. Always use a sterile potting mix designed for containers.",
+            "**Q: How often should I fertilize?**<br/>**A:** Generally, fertilize only during the growing season (Spring/Summer) once a month. Dilute liquid fertilizer to half strength to avoid chemical burn."
+          ]
+        }
+      ]
+    },
+    "author": "Dr. Green",
+    "published_date": "2024-03-15",
+    "read_time": "8 min",
+    "slug": "the-ultimate-guide-to-snake-plants-indestructible-greenery"
+  }
+]
+
+... (Total 40 articles. Truncated for brevity, showing schema only) ...
+
+==================================================
+FILE: src/hooks/use-favorites.ts
+==================================================
+import { useState, useEffect } from 'react';
+import type { Article } from '@/types/article';
+
+const FAVORITES_STORAGE_KEY = 'greenspace-favorites';
+
+export const useFavorites = () => {
+  const [favorites, setFavorites] = useState<Article[]>([]);
+
+  // Load favorites from localStorage on mount
+  useEffect(() => {
+    try {
+      const savedFavorites = localStorage.getItem(FAVORITES_STORAGE_KEY);
+      if (savedFavorites) {
+        setFavorites(JSON.parse(savedFavorites));
+      }
+    } catch (error) {
+      console.error('Error loading favorites:', error);
+      setFavorites([]);
+    }
+  }, []);
+
+  // Save favorites to localStorage whenever they change
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
+    } catch (error) {
+      console.error('Error saving favorites:', error);
+    }
+  }, [favorites]);
+
+  // Check if an article is favorite
+  const isFavorite = (articleId: string) => {
+    return favorites.some(article => article.article_id === articleId);
+  };
+
+  // Add article to favorites
+  const addFavorite = (article: Article) => {
+    if (!isFavorite(article.article_id)) {
+      setFavorites(prevFavorites => [...prevFavorites, article]);
+      return true;
+    }
+    return false;
+  };
+
+  // Remove article from favorites
+  const removeFavorite = (articleId: string) => {
+    const removed = isFavorite(articleId);
+    setFavorites(prevFavorites => 
+      prevFavorites.filter(article => article.article_id !== articleId)
+    );
+    return removed;
+  };
+
+  // Toggle favorite status
+  const toggleFavorite = (article: Article) => {
+    if (isFavorite(article.article_id)) {
+      removeFavorite(article.article_id);
+      return false;
+    } else {
+      addFavorite(article);
+      return true;
+    }
+  };
+
+  return {
+    favorites,
+    isFavorite,
+    addFavorite,
+    removeFavorite,
+    toggleFavorite
+  };
+};
+
+
+==================================================
+FILE: src/hooks/use-mobile.tsx
+==================================================
+import * as React from "react";
+
+const MOBILE_BREAKPOINT = 768;
+
+export function useIsMobile() {
+  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+    const onChange = () => {
+      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+    };
+    mql.addEventListener("change", onChange);
+    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return !!isMobile;
+}
+
+
+==================================================
+FILE: src/hooks/use-toast.ts
+==================================================
+import * as React from "react";
+
+import type { ToastActionElement, ToastProps } from "@/components/ui/toast";
+
+const TOAST_LIMIT = 1;
+const TOAST_REMOVE_DELAY = 1000000;
+
+type ToasterToast = ToastProps & {
+  id: string;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  action?: ToastActionElement;
+};
+
+const actionTypes = {
+  ADD_TOAST: "ADD_TOAST",
+  UPDATE_TOAST: "UPDATE_TOAST",
+  DISMISS_TOAST: "DISMISS_TOAST",
+  REMOVE_TOAST: "REMOVE_TOAST",
+} as const;
+
+let count = 0;
+
+function genId() {
+  count = (count + 1) % Number.MAX_SAFE_INTEGER;
+  return count.toString();
+}
+
+type ActionType = typeof actionTypes;
+
+type Action =
+  | {
+      type: ActionType["ADD_TOAST"];
+      toast: ToasterToast;
+    }
+  | {
+      type: ActionType["UPDATE_TOAST"];
+      toast: Partial<ToasterToast>;
+    }
+  | {
+      type: ActionType["DISMISS_TOAST"];
+      toastId?: ToasterToast["id"];
+    }
+  | {
+      type: ActionType["REMOVE_TOAST"];
+      toastId?: ToasterToast["id"];
+    };
+
+interface State {
+  toasts: ToasterToast[];
+}
+
+const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+
+const addToRemoveQueue = (toastId: string) => {
+  if (toastTimeouts.has(toastId)) {
+    return;
+  }
+
+  const timeout = setTimeout(() => {
+    toastTimeouts.delete(toastId);
+    dispatch({
+      type: "REMOVE_TOAST",
+      toastId: toastId,
+    });
+  }, TOAST_REMOVE_DELAY);
+
+  toastTimeouts.set(toastId, timeout);
+};
+
+export const reducer = (state: State, action: Action): State => {
+  switch (action.type) {
+    case "ADD_TOAST":
+      return {
+        ...state,
+        toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
+      };
+
+    case "UPDATE_TOAST":
+      return {
+        ...state,
+        toasts: state.toasts.map((t) => (t.id === action.toast.id ? { ...t, ...action.toast } : t)),
+      };
+
+    case "DISMISS_TOAST": {
+      const { toastId } = action;
+
+      // ! Side effects ! - This could be extracted into a dismissToast() action,
+      // but I'll keep it here for simplicity
+      if (toastId) {
+        addToRemoveQueue(toastId);
+      } else {
+        state.toasts.forEach((toast) => {
+          addToRemoveQueue(toast.id);
+        });
+      }
+
+      return {
+        ...state,
+        toasts: state.toasts.map((t) =>
+          t.id === toastId || toastId === undefined
+            ? {
+                ...t,
+                open: false,
+              }
+            : t,
+        ),
+      };
+    }
+    case "REMOVE_TOAST":
+      if (action.toastId === undefined) {
+        return {
+          ...state,
+          toasts: [],
+        };
+      }
+      return {
+        ...state,
+        toasts: state.toasts.filter((t) => t.id !== action.toastId),
+      };
+  }
+};
+
+const listeners: Array<(state: State) => void> = [];
+
+let memoryState: State = { toasts: [] };
+
+function dispatch(action: Action) {
+  memoryState = reducer(memoryState, action);
+  listeners.forEach((listener) => {
+    listener(memoryState);
+  });
+}
+
+type Toast = Omit<ToasterToast, "id">;
+
+function toast({ ...props }: Toast) {
+  const id = genId();
+
+  const update = (props: ToasterToast) =>
+    dispatch({
+      type: "UPDATE_TOAST",
+      toast: { ...props, id },
+    });
+  const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id });
+
+  dispatch({
+    type: "ADD_TOAST",
+    toast: {
+      ...props,
+      id,
+      open: true,
+      onOpenChange: (open) => {
+        if (!open) dismiss();
+      },
+    },
+  });
+
+  return {
+    id: id,
+    dismiss,
+    update,
+  };
+}
+
+function useToast() {
+  const [state, setState] = React.useState<State>(memoryState);
+
+  React.useEffect(() => {
+    listeners.push(setState);
+    return () => {
+      const index = listeners.indexOf(setState);
+      if (index > -1) {
+        listeners.splice(index, 1);
+      }
+    };
+  }, [state]);
+
+  return {
+    ...state,
+    toast,
+    dismiss: (toastId?: string) => dispatch({ type: "DISMISS_TOAST", toastId }),
+  };
+}
+
+export { useToast, toast };
+
+
+==================================================
+FILE: src/pages/AboutPage.tsx
+==================================================
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Button } from "@/components/ui/button";
+import { Leaf, Heart, Users, Globe } from "lucide-react";
+import { Link } from "react-router-dom";
+import { SEO } from "@/components/SEO";
+
+const AboutPage = () => {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <SEO 
+        title="About Williams Mill Greenspace" 
+        description="Learn about our mission to promote greenspace health and provide expert landscaping advice. We help you grow your own urban jungle."
+        keywords={["about us", "greenspace mission", "plant care experts", "botanists"]}
+      />
+      <Header />
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="relative py-20 bg-green-50 overflow-hidden">
+          <div className="absolute inset-0 bg-[url('/images/pattern-leaf.png')] opacity-5"></div>
+          <div className="container relative z-10">
+            <div className="max-w-3xl mx-auto text-center">
+              <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-green-900 mb-6">
+                Cultivating a Greener World, One Plant at a Time
+              </h1>
+              <p className="text-xl text-muted-foreground mb-8">
+                We are a community of plant enthusiasts, botanists, and nature lovers dedicated to helping you grow your own indoor jungle.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Mission Section */}
+        <section className="py-16">
+          <div className="container">
+            <div className="grid md:grid-cols-2 gap-12 items-center">
+              <div>
+                <img 
+                  src="https://images.unsplash.com/photo-1463936575829-25148e1db1b8?auto=format&fit=crop&q=80&w=1000" 
+                  alt="Team working with plants" 
+                  className="rounded-2xl shadow-xl"
+                />
+              </div>
+              <div>
+                <h2 className="font-serif text-3xl font-bold mb-6 text-green-800">Our Mission</h2>
+                <p className="text-lg text-muted-foreground mb-6">
+                  At Plant Whispers, we believe that everyone has a green thumb waiting to be discovered. Our mission is to demystify plant care and make gardening accessible to everyone, regardless of their space or experience level.
+                </p>
+                <p className="text-lg text-muted-foreground mb-6">
+                  We provide scientifically accurate, easy-to-understand guides that turn "plant killers" into confident plant parents.
+                </p>
+                <div className="grid grid-cols-2 gap-6 mt-8">
+                  <div className="flex flex-col gap-2">
+                    <div className="h-12 w-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                      <Leaf className="h-6 w-6" />
+                    </div>
+                    <h3 className="font-semibold">Expert Advice</h3>
+                    <p className="text-sm text-muted-foreground"> vetted by botanists</p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <div className="h-12 w-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                      <Heart className="h-6 w-6" />
+                    </div>
+                    <h3 className="font-semibold">Community First</h3>
+                    <p className="text-sm text-muted-foreground">Sharing the love of plants</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Stats Section */}
+        <section className="py-16 bg-green-900 text-white">
+          <div className="container">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+              <div className="space-y-2">
+                <div className="text-4xl font-bold">50k+</div>
+                <div className="text-green-200">Happy Readers</div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-4xl font-bold">1000+</div>
+                <div className="text-green-200">Care Guides</div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-4xl font-bold">100%</div>
+                <div className="text-green-200">Free Resources</div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-4xl font-bold">24/7</div>
+                <div className="text-green-200">Community Support</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Team/Values Section */}
+        <section className="py-16">
+          <div className="container">
+            <div className="text-center max-w-2xl mx-auto mb-16">
+              <h2 className="font-serif text-3xl font-bold mb-4 text-green-800">Why We Do It</h2>
+              <p className="text-muted-foreground">
+                Plants are more than just decor; they are living companions that improve our mental health, clean our air, and connect us to nature.
+              </p>
+            </div>
+            
+            <div className="grid md:grid-cols-3 gap-8">
+              <div className="bg-secondary/20 p-8 rounded-xl text-center hover:shadow-lg transition-shadow">
+                <Users className="h-12 w-12 mx-auto text-green-600 mb-6" />
+                <h3 className="text-xl font-semibold mb-3">Community</h3>
+                <p className="text-muted-foreground">
+                  Building a supportive space where beginners can ask questions without judgment.
+                </p>
+              </div>
+              <div className="bg-secondary/20 p-8 rounded-xl text-center hover:shadow-lg transition-shadow">
+                <Globe className="h-12 w-12 mx-auto text-green-600 mb-6" />
+                <h3 className="text-xl font-semibold mb-3">Sustainability</h3>
+                <p className="text-muted-foreground">
+                  Promoting eco-friendly gardening practices and sustainable plant sourcing.
+                </p>
+              </div>
+              <div className="bg-secondary/20 p-8 rounded-xl text-center hover:shadow-lg transition-shadow">
+                <Leaf className="h-12 w-12 mx-auto text-green-600 mb-6" />
+                <h3 className="text-xl font-semibold mb-3">Education</h3>
+                <p className="text-muted-foreground">
+                  Providing accurate, scientifically-backed information to fight misinformation.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* CTA Section */}
+        <section className="py-20 bg-green-50">
+          <div className="container text-center">
+            <h2 className="font-serif text-3xl md:text-4xl font-bold mb-6 text-green-900">
+              Ready to Start Your Journey?
+            </h2>
+            <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
+              Join thousands of other plant parents and start growing your indoor jungle today.
+            </p>
+            <div className="flex justify-center gap-4">
+              <Link to="/articles">
+                <Button size="lg" className="bg-green-600 hover:bg-green-700">
+                  Explore Articles
+                </Button>
+              </Link>
+              <Link to="/contact">
+                <Button size="lg" variant="outline">
+                  Contact Us
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default AboutPage;
+
+
+==================================================
+FILE: src/pages/ArticlePage.tsx
+==================================================
+import React, { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useFavorites } from "@/hooks/use-favorites";
+import { 
+  ChevronRight, 
+  Clock, 
+  User, 
+  Calendar, 
+  Printer, 
+  Share2, 
+  Bookmark,
+  CheckCircle,
+  Leaf
+} from "lucide-react";
+import articlesData from "@/data/articles.json";
+import type { Article } from "@/types/article";
+import { ArticleCard } from "@/components/articles/ArticleCard";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SEO } from "@/components/SEO";
+
+const categoryBadgeVariants: Record<string, "indoor" | "succulent" | "care" | "pest" | "prop" | "default"> = {
+  "Indoor Plants": "indoor",
+  "Succulents": "succulent",
+  "Plant Care": "care",
+  "Pest Control": "pest",
+  "Propagation": "prop",
+  "Gardening Tools": "default",
+};
+
+const ArticlePage = () => {
+  const { slug } = useParams<{ slug: string }>();
+  const [loading, setLoading] = useState(true);
+  const [article, setArticle] = useState<Article | null>(null);
+  const [relatedArticles, setRelatedArticles] = useState<Article[]>([]);
+  const { isFavorite, toggleFavorite } = useFavorites();
+
+  useEffect(() => {
+    try {
+      // Simulate data loading delay
+      const timer = setTimeout(() => {
+        const articles = articlesData as unknown as Article[];
+        const foundArticle = articles.find((a) => a.slug === slug || a.article_id === slug);
+        setArticle(foundArticle || null);
+        
+        if (foundArticle) {
+          const related = articles
+            .filter((a) => a.category === foundArticle.category && a.article_id !== foundArticle.article_id)
+            .slice(0, 3);
+          setRelatedArticles(related);
+        }
+        
+        setLoading(false);
+      }, 500);
+
+      return () => clearTimeout(timer);
+    } catch (error) {
+      console.error('Error in useEffect:', error);
+      setLoading(false);
+    }
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1">
+          {/* Breadcrumb */}
+          <div className="bg-secondary/50 border-b border-border">
+            <div className="container py-3">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-4 w-4" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-4" />
+                <Skeleton className="h-4 w-40" />
+              </div>
+            </div>
+          </div>
+
+          <article className="container py-8 md:py-12">
+            <div className="grid lg:grid-cols-4 gap-8">
+              {/* Main Content */}
+              <div className="lg:col-span-3 space-y-8">
+                {/* Article Header */}
+                <header>
+                  <Skeleton className="h-6 w-24 mb-4" />
+                  <Skeleton className="h-12 w-full mb-6" />
+                  <Skeleton className="h-6 w-full mb-6" />
+                </header>
+              </div>
+            </div>
+          </article>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!article) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <SEO title="Article Not Found" />
+        <Header />
+        <main className="flex-1 container py-12 text-center">
+          <h1 className="text-2xl font-bold mb-4">Article Not Found</h1>
+          <p className="text-muted-foreground mb-8">The article you are looking for does not exist.</p>
+          <Link to="/">
+            <Button>Return Home</Button>
+          </Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": article.title,
+    "description": article.content.introduction.substring(0, 160),
+    "image": article.image ? `https://williamsmillgreenspace.com${article.image}` : "https://williamsmillgreenspace.com/og-image.png",
+    "datePublished": "2024-01-01", 
+    "author": {
+      "@type": "Person",
+      "name": article.author
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Williams Mill Greenspace",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://williamsmillgreenspace.com/logo.png"
+      }
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <SEO 
+        title={article.title} 
+        description={article.content.introduction.substring(0, 160)}
+        keywords={[article.category, article.subcategory || "", "greenspace health", "williams mill greenspace", "plant care"]}
+        image={article.image}
+        type="article"
+        structuredData={structuredData}
+      />
+      <Header />
+      <main className="flex-1">
+        {/* Breadcrumb */}
+        <div className="bg-secondary/50 border-b border-border">
+          <div className="container py-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <Link to="/" className="hover:text-primary transition-colors">Home</Link>
+              <ChevronRight className="h-4 w-4" />
+              <Link to="/articles" className="hover:text-primary transition-colors">Articles</Link>
+              <ChevronRight className="h-4 w-4" />
+              <span className="font-medium text-foreground truncate max-w-[200px] md:max-w-none">
+                {article.title}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <article className="container py-8 md:py-12">
+          <div className="grid lg:grid-cols-12 gap-8">
+            {/* Sidebar (Desktop) */}
+            <aside className="hidden lg:block lg:col-span-3 space-y-6">
+              <div className="sticky top-24 space-y-6">
+                <div className="p-5 rounded-lg border border-border bg-card shadow-sm">
+                  <h3 className="font-serif text-lg font-semibold mb-4">Table of Contents</h3>
+                  <nav className="space-y-2">
+                    <a href="#introduction" className="block text-sm text-muted-foreground hover:text-primary transition-colors">
+                      Introduction
+                    </a>
+                    {article.content.sections.map((section, idx) => (
+                      <a 
+                        key={idx} 
+                        href={`#section-${idx}`}
+                        className="block text-sm text-muted-foreground hover:text-primary transition-colors pl-2 border-l border-border"
+                      >
+                        {section.title}
+                      </a>
+                    ))}
+                  </nav>
+                </div>
+
+                <div className="p-5 rounded-lg border border-border bg-blue-50/50">
+                  <h3 className="font-serif text-lg font-semibold mb-3 flex items-center gap-2">
+                    <CheckCircle className="h-5 w-5 text-primary" />
+                    Expert Tip
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    This article was reviewed by <strong>{article.author}</strong> to ensure accuracy and safety for your plants.
+                  </p>
+                </div>
+              </div>
+            </aside>
+
+            {/* Main Content */}
+            <div className="lg:col-span-9">
+              <header className="mb-8">
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                  <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20">
+                    {article.category}
+                  </Badge>
+                  {article.subcategory && (
+                    <Badge variant="outline">
+                      {article.subcategory}
+                    </Badge>
+                  )}
+                </div>
+                
+                <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl font-bold leading-tight mb-6 text-foreground">
+                  {article.title}
+                </h1>
+                
+                <div className="flex flex-wrap items-center justify-between gap-4 py-6 border-y border-border">
+                  <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2">
+                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                        {article.author.charAt(0)}
+                      </div>
+                      <div className="text-sm">
+                        <div className="font-medium">{article.author}</div>
+                        <div className="text-muted-foreground">Author</div>
+                      </div>
+                    </div>
+                    <div className="hidden sm:block h-8 w-px bg-border" />
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="h-4 w-4" />
+                        <span>{article.published_date}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-4 w-4" />
+                        <span>{article.read_time}</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon" onClick={() => toggleFavorite(article)}>
+                      <Bookmark className={`h-5 w-5 ${isFavorite(article.article_id) ? "fill-primary text-primary" : ""}`} />
+                    </Button>
+                    <Button variant="ghost" size="icon">
+                      <Share2 className="h-5 w-5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="hidden sm:flex">
+                      <Printer className="h-5 w-5" />
+                    </Button>
+                  </div>
+                </div>
+              </header>
+
+              {article.image && (
+                <div className="mb-8 rounded-xl overflow-hidden aspect-video relative bg-muted">
+                  <img 
+                    src={article.image} 
+                    alt={article.title} 
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              <div className="prose prose-lg max-w-none text-muted-foreground">
+                <p className="lead text-xl text-foreground/80 mb-8" id="introduction">
+                  {article.content.introduction}
+                </p>
+
+                {/* Optional Care Overview Box */}
+                {article.content.care_overview && (
+                  <div className="my-8 p-6 bg-green-50/50 rounded-xl border border-green-100 not-prose">
+                    <h3 className="font-serif text-xl font-bold mb-4 flex items-center gap-2 text-green-800">
+                      <Leaf className="h-5 w-5 text-green-600" />
+                      Quick Care Guide
+                    </h3>
+                    <div className="grid sm:grid-cols-3 gap-4">
+                      {Object.entries(article.content.care_overview).map(([key, value]) => (
+                        <div key={key} className="bg-background p-4 rounded-lg border border-border/50">
+                          <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                            {key}
+                          </div>
+                          <div className="font-medium text-foreground">
+                            {value}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {article.content.sections.map((section, idx) => (
+                  <section key={idx} id={`section-${idx}`} className="mb-10">
+                    <h2 className="font-serif text-2xl font-bold text-foreground mb-4 mt-8">
+                      {section.title}
+                    </h2>
+                    <div className="space-y-4">
+                      {section.points.map((point, pIdx) => (
+                        <div key={pIdx} className="flex gap-3">
+                          <div className="h-1.5 w-1.5 rounded-full bg-primary mt-2.5 shrink-0" />
+                          <p dangerouslySetInnerHTML={{ 
+                            __html: point.replace(/\*\*(.*?)\*\*/g, '<strong class="text-foreground">$1</strong>') 
+                          }} />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+
+              {/* Tags */}
+              <div className="mt-12 pt-6 border-t border-border">
+                <div className="flex flex-wrap gap-2">
+                  {['Plant Care', 'Gardening', 'Indoor Plants', 'Green Thumb', 'Greenspace Health', 'Greenspace Landscaping', 'Williams Mill Greenspace'].map((tag) => (
+                    <Badge key={tag} variant="secondary" className="hover:bg-secondary cursor-pointer">
+                      #{tag.replace(/\s+/g, '')}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Related Articles */}
+          {relatedArticles.length > 0 && (
+            <section className="mt-16 pt-12 border-t border-border">
+              <h2 className="font-serif text-2xl font-bold mb-8">Related Articles</h2>
+              <div className="grid md:grid-cols-3 gap-6">
+                {relatedArticles.map((related) => (
+                  <ArticleCard key={related.article_id} article={related} />
+                ))}
+              </div>
+            </section>
+          )}
+        </article>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default ArticlePage;
+
+
+==================================================
+FILE: src/pages/ArticlesPage.tsx
+==================================================
+import { useState, useMemo, useEffect } from "react";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { ArticleCard } from "@/components/articles/ArticleCard";
+import { Button } from "@/components/ui/button";
+import { Search, Filter, X } from "lucide-react";
+import { useParams, Link } from "react-router-dom";
+import articlesData from "@/data/articles.json";
+import type { Article } from "@/types/article";
+import { Skeleton } from "@/components/ui/skeleton";
+import { shuffleArray } from "@/lib/utils";
+import { SEO } from "@/components/SEO";
+
+const categories = [
+  "All",
+  "Indoor Plants",
+  "Succulents",
+  "Plant Care",
+  "Pest Control",
+  "Propagation",
+  "Light Guide",
+  "Tools & Soil",
+];
+
+const ArticlesPage = () => {
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { category: urlCategory } = useParams<{ category?: string }>();
+
+  useEffect(() => {
+    // Simulate data loading delay
+    const timer = setTimeout(() => {
+      setArticles(shuffleArray(articlesData as Article[]));
+      setLoading(false);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Map URL category to display category
+  const mapUrlToCategory = (urlCategory?: string): string => {
+    if (!urlCategory) return "All";
+    
+    const categoryMap: Record<string, string> = {
+      "indoor": "Indoor Plants",
+      "succulents": "Succulents",
+      "care": "Plant Care",
+      "pest-control": "Pest Control",
+      "propagation": "Propagation",
+      "light": "Light Guide",
+      "tools": "Tools & Soil",
+    };
+    
+    return categoryMap[urlCategory.toLowerCase()] || "All";
+  };
+
+  useEffect(() => {
+    if (urlCategory) {
+      setSelectedCategory(mapUrlToCategory(urlCategory));
+    } else {
+      setSelectedCategory("All");
+    }
+  }, [urlCategory]);
+
+  const filteredArticles = useMemo(() => {
+    return articles.filter((article) => {
+      let matchesCategory = true;
+      if (selectedCategory !== "All") {
+        matchesCategory = article.category === selectedCategory || article.subcategory === selectedCategory;
+      }
+
+      const matchesSearch = 
+        article.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+        article.content.introduction.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchesCategory && matchesSearch;
+    });
+  }, [selectedCategory, searchQuery, articles]);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <SEO 
+        title="Plant Care Guides & Greenspace Health Tips" 
+        description="Browse our extensive library of plant care guides. Learn about greenspace health, indoor gardening, and expert tips for Williams Mill Greenspace."
+        keywords={["greenspace health", "plant care guides", "indoor gardening tips", "plant disease identification"]}
+      />
+      <Header />
+      <main className="flex-1 py-8 md:py-12 bg-secondary/20">
+        <div className="container">
+          <div className="mb-10 text-center">
+            <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl mb-4">Plant Care Library</h1>
+            <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
+              Explore our comprehensive collection of plant care guides, tips, and expert advice.
+            </p>
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-8">
+            {/* Sidebar Filters */}
+            <div className="w-full md:w-64 flex-shrink-0 space-y-6">
+              <div className="bg-card rounded-lg border border-border p-5 shadow-sm">
+                <div className="flex items-center gap-2 mb-4 font-semibold text-lg">
+                  <Filter className="h-5 w-5" />
+                  Categories
+                </div>
+                <div className="space-y-1">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
+                        selectedCategory === cat
+                          ? "bg-green-100 text-green-800 font-medium"
+                          : "hover:bg-secondary text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Main Content */}
+            <div className="flex-1">
+              {/* Search */}
+              <div className="mb-6 relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Search articles..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-500 bg-card shadow-sm"
+                />
+                {searchQuery && (
+                  <button 
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Results */}
+              {loading ? (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-2 gap-6">
+                  {[...Array(6)].map((_, i) => (
+                    <div key={i} className="space-y-3">
+                      <Skeleton className="h-48 w-full rounded-xl" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                  ))}
+                </div>
+              ) : filteredArticles.length > 0 ? (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-2 gap-6">
+                  {filteredArticles.map((article) => (
+                    <ArticleCard key={article.article_id} article={article} />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-card rounded-lg border border-dashed border-border">
+                  <p className="text-muted-foreground text-lg">No articles found matching your criteria.</p>
+                  <Button 
+                    variant="link" 
+                    onClick={() => {setSelectedCategory("All"); setSearchQuery("");}}
+                    className="mt-2 text-green-600"
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default ArticlesPage;
+
+
+==================================================
+FILE: src/pages/BotanistsPage.tsx
+==================================================
+import { useState, useEffect } from "react";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from "@/components/ui/breadcrumb";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+
+// Mock experts data
+const botanists = [
+  {
+    id: 1,
+    name: "Dr. Lily Chen",
+    title: "Plant Physiologist",
+    expertise: "Tropical Plants, Light Requirements",
+    bio: "Dr. Chen has over 15 years of experience researching indoor plant adaptation. She specializes in optimizing light conditions for tropical houseplants.",
+    tags: ["Tropicals", "Lighting"]
+  },
+  {
+    id: 2,
+    name: "Mark Green",
+    title: "Master Gardener",
+    expertise: "Pest Management, Soil Health",
+    bio: "Mark is a certified Master Gardener with a focus on organic pest control and soil composition. He helps plant parents save their green friends from infestations.",
+    tags: ["Pests", "Soil"]
+  },
+  {
+    id: 3,
+    name: "Sarah Bloom",
+    title: "Succulent Specialist",
+    expertise: "Arid Plants, Propagation",
+    bio: "Sarah runs a successful succulent nursery and has authored two books on propagation. She is the go-to expert for cacti and succulent care.",
+    tags: ["Succulents", "Propagation"]
+  }
+];
+
+const BotanistsPage = () => {
+  const [loading, setLoading] = useState(true);
+  
+  useEffect(() => {
+    // Simulate data loading delay
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, []);
+  
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 py-8">
+        <div className="container">
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/experts">Our Botanists</BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          
+          <div className="my-8">
+            <h1 className="text-3xl font-serif font-bold mb-3">Meet Our Botanists</h1>
+            <p className="text-muted-foreground max-w-2xl">
+              Our team of certified plant experts and master gardeners verify all our care guides to ensure your plants get the best advice possible.
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {loading ? (
+                [...Array(3)].map((_, index) => (
+                  <Card key={index} className="overflow-hidden">
+                    <div className="p-6">
+                      <Skeleton className="w-16 h-16 rounded-full bg-primary/20 mb-3" />
+                      <Skeleton className="h-6 w-3/4 mb-2" />
+                      <Skeleton className="h-4 w-1/2 mb-1" />
+                      <Separator className="my-4" />
+                      <Skeleton className="h-4 w-1/3 mb-1" />
+                      <Skeleton className="h-4 w-full mb-1" />
+                      <Skeleton className="h-4 w-full" />
+                    </div>
+                  </Card>
+                ))
+              ) : (
+                botanists.map((expert) => (
+                  <Card key={expert.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                    <div className="p-6">
+                      <div className="mb-4">
+                        <div className="w-16 h-16 bg-green-100 text-green-700 rounded-full flex items-center justify-center mb-3">
+                          <span className="font-serif font-bold text-xl">{expert.name.charAt(0)}</span>
+                        </div>
+                        <h2 className="text-xl font-semibold">{expert.name}</h2>
+                        <p className="text-sm text-green-600 font-medium">{expert.title}</p>
+                      </div>
+                      
+                      <div className="flex flex-wrap gap-2 mb-4">
+                        {expert.tags.map(tag => (
+                          <Badge key={tag} variant="secondary" className="text-xs">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                      
+                      <Separator className="my-4" />
+                      <div className="mb-4">
+                        <h3 className="text-sm font-medium mb-1">Expertise</h3>
+                        <p className="text-sm text-muted-foreground">{expert.expertise}</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{expert.bio}</p>
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default BotanistsPage;
+
+
+==================================================
+FILE: src/pages/BrowsePlantsPage.tsx
+==================================================
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Link } from "react-router-dom";
+import { ArrowRight, Leaf, Droplets, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+// Mock data for common plants
+const commonPlants = [
+  {
+    id: "monstera",
+    name: "Monstera Deliciosa",
+    scientificName: "Monstera deliciosa",
+    description: "The 'Swiss Cheese Plant' is famous for its natural leaf holes.",
+    difficulty: "Easy",
+    light: "Bright Indirect",
+    water: "Weekly",
+    image: "/images/MonsteraDeliciosa-1.webp" // Using existing image
+  },
+  {
+    id: "snake-plant",
+    name: "Snake Plant",
+    scientificName: "Sansevieria trifasciata",
+    description: "Indestructible plant that thrives on neglect and low light.",
+    difficulty: "Very Easy",
+    light: "Any Light",
+    water: "Monthly",
+    image: "/images/SnakePlant-1.jpeg"
+  },
+  {
+    id: "fiddle-leaf",
+    name: "Fiddle Leaf Fig",
+    scientificName: "Ficus lyrata",
+    description: "A stunning architectural tree with large, violin-shaped leaves.",
+    difficulty: "Hard",
+    light: "Bright Direct",
+    water: "Weekly",
+    image: "/images/FiddleLeafFig-1.jpg" // Placeholder
+  },
+  {
+    id: "pothos",
+    name: "Golden Pothos",
+    scientificName: "Epipremnum aureum",
+    description: "Fast-growing vine that trails beautifully from shelves.",
+    difficulty: "Easy",
+    light: "Low to Bright",
+    water: "Weekly",
+    image: "/images/GoldenPothos-1.jpg"
+  },
+  {
+    id: "zz-plant",
+    name: "ZZ Plant",
+    scientificName: "Zamioculcas zamiifolia",
+    description: "Glossy leaves that reflect light; extremely drought tolerant.",
+    difficulty: "Very Easy",
+    light: "Low to Bright",
+    water: "Monthly",
+    image: "/images/ZZPlant-1.webp" // Placeholder
+  },
+  {
+    id: "spider-plant",
+    name: "Spider Plant",
+    scientificName: "Chlorophytum comosum",
+    description: "Produces 'babies' that are easy to propagate.",
+    difficulty: "Easy",
+    light: "Bright Indirect",
+    water: "Weekly",
+    image: "/images/SpiderPlant-1.jpg" // Placeholder
+  }
+];
+
+const BrowsePlantsPage = () => {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex-1 py-12 bg-green-50/30">
+        <div className="container">
+          <div className="text-center mb-12">
+            <h1 className="font-serif text-4xl md:text-5xl font-bold text-foreground mb-4">
+              Browse Common Plants
+            </h1>
+            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+              Explore our collection of popular indoor plants and find the perfect green companion for your space.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {commonPlants.map((plant) => (
+              <div key={plant.id} className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col">
+                <div className="aspect-[4/3] overflow-hidden bg-muted relative">
+                  <img 
+                    src={plant.image} 
+                    alt={plant.name}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-semibold text-green-800 shadow-sm">
+                    {plant.difficulty}
+                  </div>
+                </div>
+                
+                <div className="p-6 flex-1 flex flex-col">
+                  <div className="mb-2">
+                    <h3 className="font-serif text-2xl font-bold text-foreground group-hover:text-primary transition-colors">
+                      {plant.name}
+                    </h3>
+                    <p className="text-sm text-muted-foreground italic">
+                      {plant.scientificName}
+                    </p>
+                  </div>
+                  
+                  <p className="text-muted-foreground mb-6 flex-1">
+                    {plant.description}
+                  </p>
+                  
+                  <div className="grid grid-cols-2 gap-4 mb-6">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Sun className="h-4 w-4 text-amber-500" />
+                      <span>{plant.light}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Droplets className="h-4 w-4 text-blue-500" />
+                      <span>{plant.water}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default BrowsePlantsPage;
+
+
+==================================================
+FILE: src/pages/CareersPage.tsx
+==================================================
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Card } from "@/components/ui/card";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from "@/components/ui/breadcrumb";
+
+const CareersPage = () => {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 py-8">
+        <div className="container">
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/careers">Careers</BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          
+          <h1 className="text-3xl font-serif font-bold my-6">Careers</h1>
+          
+          <Card className="p-6">
+            <h2 className="text-xl font-semibold mb-4">Join Our Team</h2>
+            <p className="text-muted-foreground">
+              We're always looking for passionate individuals to join our team. Check back soon for current job openings.
+            </p>
+          </Card>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default CareersPage;
+
+==================================================
+FILE: src/pages/CategoryPage.tsx
+==================================================
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import articlesData from "@/data/articles.json";
+import type { Article } from "@/types/article";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArticleCard } from "@/components/articles/ArticleCard";
+
+const CategoryPage = () => {
+  const { category } = useParams<{ category: string }>();
+  const [categoryArticles, setCategoryArticles] = useState<Article[]>([]);
+  const [categoryName, setCategoryName] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  
+  // Map URL category to display category
+  const mapUrlToCategory = (urlCategory?: string): string => {
+    if (!urlCategory) return "";
+    
+    const categoryMap: Record<string, string> = {
+      "indoor": "Indoor Plants",
+      "succulents": "Succulents",
+      "care": "Plant Care",
+      "pest-control": "Pest Control",
+      "propagation": "Propagation",
+      "light": "Light Guide",
+      "tools": "Tools & Soil",
+      "beginners": "New Plant Parent",
+    };
+    
+    return categoryMap[urlCategory.toLowerCase()] || urlCategory.charAt(0).toUpperCase() + urlCategory.slice(1);
+  };
+  
+  useEffect(() => {
+    // Simulate data loading delay
+    const timer = setTimeout(() => {
+      if (category) {
+        const mappedCategory = mapUrlToCategory(category);
+        setCategoryName(mappedCategory);
+        
+        let filteredArticles;
+        
+        if (mappedCategory) {
+          filteredArticles = (articlesData as unknown as Article[]).filter(
+            (article) => article.category === mappedCategory || article.subcategory === mappedCategory
+          );
+        } else {
+          filteredArticles = (articlesData as unknown as Article[]).filter(
+            (article) => article.category.toLowerCase() === category.toLowerCase()
+          );
+        }
+        
+        setCategoryArticles(filteredArticles);
+      }
+      setLoading(false);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [category]);
+  
+  // Get category description based on category name
+  const getCategoryDescription = () => {
+    const descriptions: Record<string, string> = {
+      "Indoor Plants": "Discover the best indoor plants for your home, from low-light survivors to statement pieces.",
+      "Succulents": "Low-maintenance and beautiful, succulents are perfect for beginners and collectors alike.",
+      "Plant Care": "Everything you need to know about keeping your plants healthy, from watering to fertilizing.",
+      "Pest Control": "Identify and treat common plant pests to save your green friends.",
+      "Propagation": "Learn how to multiply your plants and share the green love.",
+      "Light Guide": "Understand light requirements to place your plants in the perfect spot.",
+      "Tools & Soil": "The right tools make plant care easier and more enjoyable.",
+      "New Plant Parent": "Essential tips and easy-to-grow plants for those just starting their journey.",
+    };
+    return descriptions[categoryName] || "Explore our collection of articles on this topic.";
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 py-10 bg-secondary/20">
+        <div className="container">
+          <Breadcrumb className="mb-6">
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/articles">Articles</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <span className="font-medium text-foreground">{categoryName}</span>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+
+          <div className="mb-10">
+            <h1 className="font-serif text-4xl md:text-5xl mb-4">{categoryName}</h1>
+            <p className="text-muted-foreground text-lg max-w-3xl">
+              {getCategoryDescription()}
+            </p>
+          </div>
+
+          {loading ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="space-y-3">
+                  <Skeleton className="h-48 w-full rounded-xl" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+              ))}
+            </div>
+          ) : categoryArticles.length > 0 ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {categoryArticles.map((article) => (
+                <ArticleCard key={article.article_id} article={article} />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-20 bg-card rounded-xl border border-dashed border-border">
+              <p className="text-muted-foreground text-lg mb-4">No articles found in this category yet.</p>
+              <p className="text-sm text-muted-foreground">Check back soon for new content!</p>
+            </div>
+          )}
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default CategoryPage;
+
+
+==================================================
+FILE: src/pages/ContactPage.tsx
+==================================================
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Card } from "@/components/ui/card";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+const ContactPage = () => {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 py-8">
+        <div className="container">
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/contact">Contact</BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          
+          <h1 className="text-3xl font-serif font-bold my-6">Contact Us</h1>
+          
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2">
+              <Card className="p-6">
+                <h2 className="text-xl font-semibold mb-4">Send us a message</h2>
+                <form className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label htmlFor="name" className="text-sm font-medium">Name</label>
+                      <Input id="name" placeholder="Your name" />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="email" className="text-sm font-medium">Email</label>
+                      <Input id="email" type="email" placeholder="Your email" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="subject" className="text-sm font-medium">Subject</label>
+                    <Input id="subject" placeholder="Message subject" />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="message" className="text-sm font-medium">Message</label>
+                    <Textarea id="message" placeholder="Your message" rows={5} />
+                  </div>
+                  <Button type="submit" className="w-full md:w-auto">Send Message</Button>
+                </form>
+              </Card>
+            </div>
+            
+            <div>
+              <Card className="p-6 mb-6">
+                <h2 className="text-xl font-semibold mb-4">Contact Information</h2>
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-medium mb-1">Email</h3>
+                    <p className="text-muted-foreground">info@petwise.com</p>
+                  </div>
+                  <div>
+                    <h3 className="font-medium mb-1">Phone</h3>
+                    <p className="text-muted-foreground">+1 (555) 123-4567</p>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default ContactPage;
+
+==================================================
+FILE: src/pages/FavoritesPage.tsx
+==================================================
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Heart, Trash2, ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { Article } from '@/types/article';
+import { useFavorites } from '@/hooks/use-favorites';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const FavoritesPage: React.FC = () => {
+  const { favorites, removeFavorite } = useFavorites();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Simulate data loading delay
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Function to remove a favorite
+  const handleRemoveFavorite = (articleId: string) => {
+    removeFavorite(articleId);
+  };
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center space-x-4">
+          <Heart className="h-10 w-10 text-red-500" />
+          <h1 className="text-3xl font-bold">My Favorites</h1>
+        </div>
+        <Link to="/">
+          <Button variant="outline" className="flex items-center space-x-2">
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Home</span>
+          </Button>
+        </Link>
+      </div>
+
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {[...Array(4)].map((_, index) => (
+            <Card key={index} className="overflow-hidden">
+              <Skeleton className="h-48 w-full" />
+              <CardHeader>
+                <Skeleton className="h-6 w-full mb-2" />
+                <Skeleton className="h-4 w-32" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-4 w-full mb-2" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+              </CardContent>
+              <CardFooter className="flex justify-between">
+                <Skeleton className="h-9 w-28" />
+                <Skeleton className="h-9 w-9 rounded-full" />
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      ) : favorites.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {favorites.map((article) => (
+            <Card key={article.article_id} className="overflow-hidden hover:shadow-md transition-shadow">
+              {article.image && (
+                <div className="h-48 overflow-hidden">
+                  <img 
+                    src={article.image} 
+                    alt={article.title} 
+                    className="w-full h-full object-cover transition-transform hover:scale-105"
+                  />
+                </div>
+              )}
+              <CardHeader>
+                <CardTitle className="line-clamp-2">{article.title}</CardTitle>
+                <CardDescription>
+                  {new Date(article.last_updated).toLocaleDateString()} • {article.author}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="line-clamp-3 text-muted-foreground">{article.meta_description}</p>
+              </CardContent>
+              <CardFooter className="flex justify-between">
+                <Button variant="default" asChild>
+                  <Link to={`/article/${article.slug || article.article_id}`}>Read Article</Link>
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  size="icon"
+                  onClick={() => handleRemoveFavorite(article.article_id)}
+                  title="Remove from favorites"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card className="text-center py-12">
+          <CardContent>
+            <Heart className="h-16 w-16 mx-auto text-red-300 mb-4" />
+            <h2 className="text-2xl font-semibold mb-2">No Favorites Yet</h2>
+            <p className="text-muted-foreground mb-6">
+              You haven't favorited any articles yet. Explore our articles and click the heart icon to save your favorites.
+            </p>
+            <Button variant="default" asChild>
+              <Link to="/articles">Browse Articles</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default FavoritesPage;
+
+==================================================
+FILE: src/pages/FindNurseryPage.tsx
+==================================================
+import { useState, useEffect } from "react";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { MapPin, Search, Star, Leaf, Phone } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SEO } from "@/components/SEO";
+
+// Mock nursery data
+const nurseries = [
+  {
+    id: 1,
+    name: "Urban Jungle Garden Center",
+    address: "123 Green Street, Plant City",
+    rating: 4.8,
+    reviews: 125,
+    services: ["Indoor Plants", "Pots & Soil", "Delivery"],
+    image: "/images/PlantShop-1.jpg"
+  },
+  {
+    id: 2,
+    name: "Succulent Sanctuary",
+    address: "456 Desert Lane, Cactustown",
+    rating: 4.9,
+    reviews: 203,
+    services: ["Rare Succulents", "Workshops", "Arrangements"],
+    image: "/images/Succulents-1.webp"
+  },
+  {
+    id: 3,
+    name: "The Foliage Room",
+    address: "789 Monstera Drive, Leafburg",
+    rating: 4.7,
+    reviews: 89,
+    services: ["Tropicals", "Plant Sitting", "Consultations"],
+    image: "/images/TheFoliageRoom-1.jpg"
+  },
+  {
+    id: 4,
+    name: "Roots & Shoots Supply",
+    address: "101 Soil Avenue, Garden Town",
+    rating: 4.6,
+    reviews: 98,
+    services: ["Organic Soil", "Tools", "Fertilizers"],
+    image: "/images/PlantShop-3.jpg"
+  },
+  {
+    id: 5,
+    name: "Bloom & Grow Nursery",
+    address: "202 Petal Boulevard, Flower City",
+    rating: 4.5,
+    reviews: 76,
+    services: ["Outdoor Plants", "Landscaping", "Seasonal Flowers"],
+    image: "/images/PlantShop-2.jpg"
+  },
+  {
+    id: 6,
+    name: "Rare Plant Collective",
+    address: "303 Variegata Way, Collectorville",
+    rating: 4.9,
+    reviews: 156,
+    services: ["Rare Aroids", "Import Services", "Auctions"],
+    image: "/images/PlantShop-4.webp"
+  }
+];
+
+const FindNurseryPage = () => {
+  const [location, setLocation] = useState("");
+  const [searchResults, setSearchResults] = useState(nurseries);
+  const [isSearching, setIsSearching] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  
+  useEffect(() => {
+    // Simulate initial data loading delay
+    const timer = setTimeout(() => {
+      setInitialLoading(false);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSearching(true);
+    
+    // Simulate API call
+    setTimeout(() => {
+      const filtered = nurseries.filter(n => 
+        n.name.toLowerCase().includes(location.toLowerCase()) || 
+        n.address.toLowerCase().includes(location.toLowerCase())
+      );
+      setSearchResults(filtered.length > 0 ? filtered : nurseries);
+      setIsSearching(false);
+    }, 800);
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <SEO 
+        title="Find Local Plant Nurseries & Greenspace Landscaping" 
+        description="Locate the best plant shops, nurseries, and greenspace landscaping services near you. Enhance your greenspace health with local experts."
+        keywords={["greenspace landscaping", "plant nurseries", "local plant shops", "gardening centers"]}
+      />
+      <Header />
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="border-b border-border bg-green-50/50 py-20">
+          <div className="container text-center">
+            <h1 className="mb-6 font-serif text-4xl text-foreground md:text-5xl">
+              Find Plant Nurseries Near You
+            </h1>
+            <p className="mx-auto mb-8 max-w-2xl text-lg text-muted-foreground">
+              Discover the best local garden centers, plant shops, and nurseries to grow your indoor jungle.
+            </p>
+            
+            <form onSubmit={handleSearch} className="mx-auto flex max-w-md flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input 
+                  placeholder="Enter city or zip code" 
+                  className="pl-9 bg-white"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+              </div>
+              <Button type="submit" disabled={isSearching}>
+                {isSearching ? "Searching..." : "Find Shops"}
+              </Button>
+            </form>
+          </div>
+        </section>
+
+        {/* Results Section */}
+        <section className="py-12 bg-background">
+          <div className="container">
+            {initialLoading ? (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="space-y-3">
+                    <Skeleton className="h-48 w-full rounded-xl" />
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {searchResults.map((nursery) => (
+                  <Card key={nursery.id} className="overflow-hidden transition-all hover:shadow-md group">
+                    <div className="aspect-video w-full bg-secondary/30 overflow-hidden relative">
+                      {nursery.image ? (
+                        <img 
+                          src={nursery.image} 
+                          alt={nursery.name} 
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Leaf className="h-12 w-12 text-green-200" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-5">
+                      <div className="mb-2 flex items-start justify-between">
+                        <h3 className="font-semibold text-lg">{nursery.name}</h3>
+                        <div className="flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded text-xs font-medium text-amber-700">
+                          <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                          {nursery.rating}
+                        </div>
+                      </div>
+                      
+                      <div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {nursery.address}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 mb-4">
+                        {nursery.services.map(service => (
+                          <span key={service} className="text-xs bg-secondary px-2 py-1 rounded-full text-secondary-foreground">
+                            {service}
+                          </span>
+                        ))}
+                      </div>
+
+                      <Button variant="outline" className="w-full gap-2 text-sm">
+                        <Phone className="h-3.5 w-3.5" /> Contact
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+            
+            {!initialLoading && searchResults.length === 0 && (
+              <div className="text-center py-12">
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-secondary mb-4">
+                  <Search className="h-6 w-6 text-muted-foreground" />
+                </div>
+                <h3 className="text-lg font-medium">No nurseries found</h3>
+                <p className="text-muted-foreground">Try searching for a different location.</p>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default FindNurseryPage;
+
+
+==================================================
+FILE: src/pages/Index.tsx
+==================================================
+import { useState, useEffect } from "react";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { HeroSection } from "@/components/home/HeroSection";
+import { CategoryGrid } from "@/components/home/CategoryGrid";
+import { FeaturedArticles } from "@/components/home/FeaturedArticles";
+import { TrustSection } from "@/components/home/TrustSection";
+import articlesData from "@/data/articles.json";
+import type { Article } from "@/types/article";
+import { Skeleton } from "@/components/ui/skeleton";
+import { shuffleArray } from "@/lib/utils";
+import { SEO } from "@/components/SEO";
+
+const Index = () => {
+  const [loading, setLoading] = useState(true);
+  const [articles, setArticles] = useState<Article[]>([]);
+
+  useEffect(() => {
+    // Simulate data loading delay
+    const timer = setTimeout(() => {
+      // Use original order from JSON so user can control Featured Articles
+      // To restore random order, use: setArticles(shuffleArray(articlesData as Article[]));
+      setArticles(articlesData as Article[]);
+      setLoading(false);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Williams Mill Greenspace",
+    "url": "https://williamsmillgreenspace.com",
+    "logo": "https://williamsmillgreenspace.com/logo.png",
+    "description": "Your expert guide for indoor gardening, greenspace landscaping, and plant health.",
+    "sameAs": [
+      "https://facebook.com/williamsmillgreenspace",
+      "https://instagram.com/williamsmillgreenspace"
+    ]
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <SEO 
+        title="Williams Mill Greenspace" 
+        description="Expert plant care guides, greenspace landscaping tips, and advice for Williams Mill Greenspace health. Discover how to grow your own urban jungle."
+        keywords={["williams mill greenspace", "greenspace landscaping", "greenspace health"]}
+        structuredData={structuredData}
+      />
+      <Header />
+      <main className="flex-1">
+        {loading ? (
+          // Skeleton loading state
+          <>
+            {/* Hero Section Skeleton */}
+            <section className="bg-gradient-to-br from-background to-secondary py-16 md:py-20 lg:py-24">
+              <div className="container">
+                <div className="max-w-3xl mx-auto text-center">
+                  <Skeleton className="mx-auto mb-6 h-10 w-64 rounded-full" />
+                  <Skeleton className="mx-auto mb-8 h-16 w-full md:h-24 rounded" />
+                  <Skeleton className="mx-auto mb-10 h-10 w-full md:h-12 rounded" />
+                  <div className="mx-auto mb-12 max-w-3xl">
+                    <Skeleton className="mb-4 h-14 w-full rounded-xl" />
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Skeleton className="h-10 w-32 rounded-md" />
+                      <Skeleton className="h-10 w-48 rounded-md" />
+                    </div>
+                    <Skeleton className="mt-4 h-6 w-full rounded" />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {[...Array(3)].map((_, i) => (
+                      <div key={i} className="flex flex-col items-center p-6 rounded-lg bg-white/50 backdrop-blur-sm border border-border shadow-sm">
+                        <Skeleton className="mb-4 h-12 w-12 rounded-full" />
+                        <Skeleton className="mb-2 h-6 w-24 rounded" />
+                        <Skeleton className="h-4 w-32 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Category Grid Skeleton */}
+            <section className="py-14 md:py-18 bg-gradient-to-b from-background to-secondary/50">
+              <div className="container">
+                <div className="text-center mb-10">
+                  <Skeleton className="mx-auto mb-4 h-10 w-64 md:h-12 rounded" />
+                  <Skeleton className="mx-auto h-6 w-96 rounded" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                  {[...Array(8)].map((_, i) => (
+                    <div key={i} className="p-5 rounded-lg bg-white border border-border">
+                      <Skeleton className="mb-3 h-10 w-10 rounded-lg" />
+                      <Skeleton className="mb-2 h-6 w-32 rounded" />
+                      <Skeleton className="mb-3 h-4 w-full rounded" />
+                      <Skeleton className="h-4 w-24 rounded" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Featured Articles Skeleton */}
+            <section className="py-14 md:py-18 bg-gradient-to-b from-secondary/20 to-background">
+              <div className="container">
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
+                  <div>
+                    <Skeleton className="mb-2 h-10 w-64 md:h-12 rounded" />
+                    <Skeleton className="h-4 w-64 rounded" />
+                  </div>
+                  <Skeleton className="h-9 w-32 rounded-md" />
+                </div>
+                <div className="grid lg:grid-cols-3 gap-4 md:gap-5">
+                  <div className="lg:col-span-2 space-y-5">
+                    <Skeleton className="h-80 rounded-lg" />
+                    <div className="grid sm:grid-cols-2 gap-4 md:gap-5">
+                      {[...Array(4)].map((_, i) => (
+                        <Skeleton key={i} className="h-60 rounded-lg" />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="bg-white rounded-lg border border-border p-4">
+                      <Skeleton className="mb-3 h-6 w-48 rounded" />
+                      <div className="divide-y divide-border">
+                        {[...Array(3)].map((_, i) => (
+                          <div key={i} className="py-2.5">
+                            <Skeleton className="mb-1 h-5 w-full rounded" />
+                            <Skeleton className="h-4 w-32 rounded" />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-lg border border-primary/20 p-4">
+                      <Skeleton className="mb-2 h-6 w-32 rounded" />
+                      <Skeleton className="mb-3 h-4 w-full rounded" />
+                      <Skeleton className="mb-2 h-9 w-full rounded-md" />
+                      <Skeleton className="h-9 w-full rounded-md" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Trust Section Skeleton */}
+            <section className="bg-gradient-to-b from-background to-background/90 py-16 md:py-24">
+              <div className="container">
+                <div className="mb-16 text-center">
+                  <Skeleton className="mx-auto mb-4 h-8 w-48 rounded-full" />
+                  <Skeleton className="mx-auto mb-4 h-16 w-full md:h-24 rounded" />
+                  <Skeleton className="mx-auto h-8 w-3/4 rounded" />
+                </div>
+                <div className="grid items-center gap-12 lg:grid-cols-5">
+                  <div className="lg:col-span-3">
+                    <div className="grid gap-8 md:grid-cols-2">
+                      {[...Array(4)].map((_, i) => (
+                        <div key={i} className="flex items-start gap-4">
+                          <Skeleton className="mt-1 h-8 w-8 rounded-full" />
+                          <div>
+                            <Skeleton className="mb-2 h-6 w-48 rounded" />
+                            <Skeleton className="h-4 w-64 rounded" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="lg:col-span-2">
+                    <div className="grid grid-cols-2 gap-4">
+                      {[...Array(4)].map((_, i) => (
+                        <div key={i} className="rounded-lg border border-border bg-card p-5">
+                          <Skeleton className="mb-3 h-6 w-6 rounded" />
+                          <Skeleton className="mb-1 h-10 w-16 rounded" />
+                          <Skeleton className="h-4 w-32 rounded" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </>
+        ) : (
+          // Actual content
+          <>
+            <HeroSection />
+            <CategoryGrid />
+            <FeaturedArticles articles={articles.slice(0, 8)} />
+            <TrustSection />
+          </>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default Index;
+
+
+==================================================
+FILE: src/pages/NotFound.tsx
+==================================================
+import { useLocation, Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Button } from "@/components/ui/button";
+import { Home, Search } from "lucide-react";
+
+const NotFound = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
+  }, [location.pathname]);
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex flex-1 items-center justify-center py-16">
+        <div className="container">
+          <div className="mx-auto max-w-md text-center">
+            <div className="mb-6 text-8xl">🐾</div>
+            <h1 className="mb-4 font-serif text-5xl text-foreground">404</h1>
+            <p className="mb-8 text-xl text-muted-foreground">
+              Oops! This page seems to have wandered off. Let's get you back on track.
+            </p>
+            <div className="flex flex-col justify-center gap-4 sm:flex-row">
+              <Button asChild size="lg">
+                <Link to="/">
+                  <Home className="mr-2 size-4" />
+                  Back to Home
+                </Link>
+              </Button>
+              <Button variant="outline" asChild size="lg">
+                <Link to="/articles">
+                  <Search className="mr-2 size-4" />
+                  Browse Articles
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default NotFound;
+
+
+==================================================
+FILE: src/pages/PlantDoctorPage.tsx
+==================================================
+import { useState } from "react";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  ArrowLeft, 
+  ArrowRight, 
+  Leaf, 
+  Flower2, 
+  AlertTriangle, 
+  CheckCircle,
+  Sprout,
+  Droplets,
+  RefreshCw,
+  Sun
+} from "lucide-react";
+import { 
+  symptomCategories, 
+  urgencyResults, 
+  calculateUrgency,
+  type PlantType,
+  type SymptomCategory,
+  type UrgencyLevel
+} from "@/data/symptomChecker";
+import { cn } from "@/lib/utils";
+
+type Step = "plant-type" | "category" | "symptoms" | "additional" | "results";
+
+const PlantDoctorPage = () => {
+  const [currentStep, setCurrentStep] = useState<Step>("plant-type");
+  const [plantType, setPlantType] = useState<PlantType | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<SymptomCategory | null>(null);
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [additionalInfo, setAdditionalInfo] = useState({
+    duration: "",
+    watering: "",
+    light: "",
+  });
+
+  const handlePlantTypeSelect = (type: PlantType) => {
+    setPlantType(type);
+    setCurrentStep("category");
+  };
+
+  const handleCategorySelect = (category: SymptomCategory) => {
+    setSelectedCategory(category);
+    setCurrentStep("symptoms");
+  };
+
+  const handleSymptomToggle = (symptomId: string) => {
+    setSelectedSymptoms((prev) =>
+      prev.includes(symptomId)
+        ? prev.filter((id) => id !== symptomId)
+        : [...prev, symptomId]
+    );
+  };
+
+  const handleNext = () => {
+    if (currentStep === "symptoms" && selectedSymptoms.length > 0) {
+      setCurrentStep("additional");
+    } else if (currentStep === "additional") {
+      setCurrentStep("results");
+    }
+  };
+
+  const handleBack = () => {
+    if (currentStep === "category") setCurrentStep("plant-type");
+    else if (currentStep === "symptoms") setCurrentStep("category");
+    else if (currentStep === "additional") setCurrentStep("symptoms");
+    else if (currentStep === "results") setCurrentStep("additional");
+  };
+
+  const handleRestart = () => {
+    setCurrentStep("plant-type");
+    setPlantType(null);
+    setSelectedCategory(null);
+    setSelectedSymptoms([]);
+    setAdditionalInfo({ duration: "", watering: "", light: "" });
+  };
+
+  const urgency = calculateUrgency(selectedSymptoms);
+  const result = urgencyResults[urgency];
+
+  const getProgressWidth = () => {
+    switch (currentStep) {
+      case "plant-type": return "20%";
+      case "category": return "40%";
+      case "symptoms": return "60%";
+      case "additional": return "80%";
+      case "results": return "100%";
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex-1 bg-secondary/30">
+        {/* Header */}
+        <section className="border-b border-border bg-card py-8">
+          <div className="container">
+            <h1 className="mb-2 font-serif text-3xl font-bold md:text-4xl">
+              Plant Doctor
+            </h1>
+            <p className="max-w-2xl text-muted-foreground">
+              Diagnose your plant's issues with our AI-powered symptom checker. 
+              Select your plant type and symptoms to get instant care advice.
+            </p>
+          </div>
+        </section>
+
+        {/* Progress Bar */}
+        <div className="h-1 w-full bg-secondary">
+          <div 
+            className="h-full bg-green-600 transition-all duration-500 ease-in-out" 
+            style={{ width: getProgressWidth() }}
+          />
+        </div>
+
+        {/* Content */}
+        <div className="container py-8 md:py-12">
+          <div className="mx-auto max-w-3xl rounded-xl border border-border bg-card p-6 shadow-sm md:p-8">
+            
+            {/* Step 1: Plant Type */}
+            {currentStep === "plant-type" && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <h2 className="mb-6 text-xl font-semibold">What type of plant is it?</h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <button
+                    onClick={() => handlePlantTypeSelect("Foliage")}
+                    className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-border p-6 transition-all hover:border-green-500 hover:bg-green-50"
+                  >
+                    <Leaf className="h-10 w-10 text-green-600" />
+                    <span className="font-medium">Foliage / Houseplant</span>
+                  </button>
+                  <button
+                    onClick={() => handlePlantTypeSelect("Succulent")}
+                    className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-border p-6 transition-all hover:border-green-500 hover:bg-green-50"
+                  >
+                    <Sun className="h-10 w-10 text-yellow-600" />
+                    <span className="font-medium">Succulent / Cactus</span>
+                  </button>
+                  <button
+                    onClick={() => handlePlantTypeSelect("Flowering")}
+                    className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-border p-6 transition-all hover:border-green-500 hover:bg-green-50"
+                  >
+                    <Flower2 className="h-10 w-10 text-pink-600" />
+                    <span className="font-medium">Flowering Plant</span>
+                  </button>
+                  <button
+                    onClick={() => handlePlantTypeSelect("Vegetable")}
+                    className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-border p-6 transition-all hover:border-green-500 hover:bg-green-50"
+                  >
+                    <Sprout className="h-10 w-10 text-orange-600" />
+                    <span className="font-medium">Vegetable / Herb</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Category */}
+            {currentStep === "category" && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="mb-6 flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={handleBack} className="h-8 w-8 p-0">
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <h2 className="text-xl font-semibold">Where is the problem located?</h2>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {symptomCategories.map((category) => (
+                    <button
+                      key={category.id}
+                      onClick={() => handleCategorySelect(category)}
+                      className="flex items-center gap-4 rounded-lg border border-border p-4 text-left transition-all hover:border-green-500 hover:bg-green-50"
+                    >
+                      <span className="text-2xl">{category.icon}</span>
+                      <div>
+                        <span className="block font-medium">{category.name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {category.symptoms.length} symptoms
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Symptoms */}
+            {currentStep === "symptoms" && selectedCategory && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="mb-6 flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={handleBack} className="h-8 w-8 p-0">
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <h2 className="text-xl font-semibold">Select all symptoms you see</h2>
+                </div>
+                
+                <div className="mb-8 space-y-3">
+                  {selectedCategory.symptoms.map((symptom) => (
+                    <div
+                      key={symptom.id}
+                      onClick={() => handleSymptomToggle(symptom.id)}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-all",
+                        selectedSymptoms.includes(symptom.id)
+                          ? "border-green-500 bg-green-50"
+                          : "border-border hover:border-green-300"
+                      )}
+                    >
+                      <div className={cn(
+                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border",
+                        selectedSymptoms.includes(symptom.id)
+                          ? "border-green-600 bg-green-600 text-white"
+                          : "border-muted-foreground"
+                      )}>
+                        {selectedSymptoms.includes(symptom.id) && (
+                          <CheckCircle className="h-3.5 w-3.5" />
+                        )}
+                      </div>
+                      <div>
+                        <span className="block font-medium">{symptom.name}</span>
+                        <span className="text-sm text-muted-foreground">{symptom.description}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end">
+                  <Button 
+                    onClick={handleNext} 
+                    disabled={selectedSymptoms.length === 0}
+                    className="gap-2"
+                  >
+                    Next Step <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 4: Additional Info */}
+            {currentStep === "additional" && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="mb-6 flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={handleBack} className="h-8 w-8 p-0">
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <h2 className="text-xl font-semibold">A few more details...</h2>
+                </div>
+
+                <div className="space-y-6">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium">How long has this been happening?</label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {["Just noticed", "A few days", "Weeks"].map((opt) => (
+                        <button
+                          key={opt}
+                          onClick={() => setAdditionalInfo({ ...additionalInfo, duration: opt })}
+                          className={cn(
+                            "rounded-md border p-3 text-sm transition-all",
+                            additionalInfo.duration === opt
+                              ? "border-green-500 bg-green-50 font-medium text-green-700"
+                              : "border-border hover:border-green-200"
+                          )}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium">Watering frequency?</label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {["Daily", "Weekly", "Sporadic"].map((opt) => (
+                        <button
+                          key={opt}
+                          onClick={() => setAdditionalInfo({ ...additionalInfo, watering: opt })}
+                          className={cn(
+                            "rounded-md border p-3 text-sm transition-all",
+                            additionalInfo.watering === opt
+                              ? "border-green-500 bg-green-50 font-medium text-green-700"
+                              : "border-border hover:border-green-200"
+                          )}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-8 flex justify-end">
+                  <Button onClick={handleNext} className="gap-2">
+                    Get Diagnosis <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 5: Results */}
+            {currentStep === "results" && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 text-center">
+                <div className={cn(
+                  "mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full",
+                  result.color === "destructive" ? "bg-red-100 text-red-600" :
+                  result.color === "warning" ? "bg-amber-100 text-amber-600" :
+                  result.color === "info" ? "bg-blue-100 text-blue-600" :
+                  "bg-green-100 text-green-600"
+                )}>
+                  <AlertTriangle className="h-10 w-10" />
+                </div>
+
+                <Badge 
+                  variant={result.color === "destructive" ? "destructive" : "outline"}
+                  className={cn(
+                    "mb-4 px-4 py-1 text-sm font-medium uppercase tracking-wide",
+                    result.color === "warning" && "border-amber-500 text-amber-600",
+                    result.color === "info" && "border-blue-500 text-blue-600",
+                    result.color === "success" && "border-green-500 text-green-600"
+                  )}
+                >
+                  {result.urgency}
+                </Badge>
+
+                <h2 className="mb-3 text-2xl font-bold md:text-3xl">{result.title}</h2>
+                <p className="mx-auto mb-8 max-w-lg text-muted-foreground">
+                  {result.description}
+                </p>
+
+                <div className="mb-8 rounded-lg bg-secondary/50 p-6 text-left">
+                  <h3 className="mb-4 font-semibold">Recommended Actions:</h3>
+                  <ul className="space-y-3">
+                    {result.actions.map((action, i) => (
+                      <li key={i} className="flex items-start gap-3">
+                        <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
+                        <span>{action}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Button onClick={handleRestart} variant="outline" className="gap-2">
+                  <RefreshCw className="h-4 w-4" /> Start New Diagnosis
+                </Button>
+              </div>
+            )}
+
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default PlantDoctorPage;
+
+
+==================================================
+FILE: src/pages/PrivacyPolicyPage.tsx
+==================================================
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Card } from "@/components/ui/card";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from "@/components/ui/breadcrumb";
+
+const PrivacyPolicyPage = () => {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 py-8">
+        <div className="container">
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/privacy-policy">Privacy Policy</BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          
+          <h1 className="text-3xl font-serif font-bold my-6">Privacy Policy</h1>
+          
+          <Card className="p-6">
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-semibold mb-3">1. Introduction</h2>
+                <p className="text-muted-foreground mb-2">
+                  This Privacy Policy describes how GreenSpace collects, uses, and shares information about you when you visit our website, 
+                  use our services, or otherwise interact with us. We are committed to protecting your privacy and ensuring the security 
+                  of your personal information.
+                </p>
+                <p className="text-muted-foreground">
+                  By using our website, you acknowledge that you have read, understood, and agree to the terms of this Privacy Policy.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">2. Information We Collect</h2>
+                <p className="text-muted-foreground mb-4">
+                  We may collect the following types of information:
+                </p>
+                
+                <h3 className="text-lg font-medium mb-2">2.1 Personal Information</h3>
+                <p className="text-muted-foreground mb-3">
+                  We may collect personal information that you voluntarily provide to us, such as:
+                </p>
+                <ul className="list-disc pl-5 space-y-2 text-muted-foreground mb-4">
+                  <li>Name and contact information (email address, phone number)</li>
+                  <li>Information provided when contacting us or submitting inquiries</li>
+                  <li>Information provided when subscribing to our newsletter</li>
+                </ul>
+                
+                <h3 className="text-lg font-medium mb-2">2.2 Usage Data</h3>
+                <p className="text-muted-foreground mb-3">
+                  We may automatically collect information about your use of our website, including:
+                </p>
+                <ul className="list-disc pl-5 space-y-2 text-muted-foreground mb-4">
+                  <li>IP address and browser type</li>
+                  <li>Pages visited and time spent on each page</li>
+                  <li>Referral sources and navigation patterns</li>
+                  <li>Device information (operating system, screen size)</li>
+                </ul>
+                
+                <h3 className="text-lg font-medium mb-2">2.3 Cookies and Tracking Technologies</h3>
+                <p className="text-muted-foreground">
+                  We use cookies and similar tracking technologies to enhance your experience on our website. 
+                  Cookies are small text files that are stored on your device when you visit a website.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">3. How We Use Your Information</h2>
+                <p className="text-muted-foreground mb-3">
+                  We use the information we collect for the following purposes:
+                </p>
+                <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
+                  <li>To provide, maintain, and improve our website and services</li>
+                  <li>To respond to your inquiries and provide customer support</li>
+                  <li>To send you newsletters and other communications if you have subscribed</li>
+                  <li>To analyze usage patterns and optimize website performance</li>
+                  <li>To ensure the security of our website and prevent fraud</li>
+                  <li>To comply with applicable laws and regulations</li>
+                </ul>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">4. Information Sharing</h2>
+                <p className="text-muted-foreground mb-3">
+                  We do not sell your personal information to third parties. We may share your information in the following circumstances:
+                </p>
+                <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
+                  <li>With service providers who assist us in operating our website and providing our services</li>
+                  <li>With legal authorities if required by law, regulation, or court order</li>
+                  <li>In connection with a merger, acquisition, or sale of all or part of our business</li>
+                  <li>To protect the rights, property, or safety of GreenSpace, our users, or others</li>
+                </ul>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">5. Data Security</h2>
+                <p className="text-muted-foreground">
+                  We implement reasonable security measures to protect the information we collect. However, no method of transmission over the 
+                  Internet or electronic storage is completely secure. We cannot guarantee absolute security of your information.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">6. Your Rights</h2>
+                <p className="text-muted-foreground mb-3">
+                  Depending on your location, you may have certain rights regarding your personal information, including:
+                </p>
+                <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
+                  <li>The right to access and receive a copy of your personal information</li>
+                  <li>The right to update or correct inaccurate personal information</li>
+                  <li>The right to request deletion of your personal information</li>
+                  <li>The right to opt-out of marketing communications</li>
+                </ul>
+                <p className="text-muted-foreground mt-3">
+                  To exercise these rights, please contact us using the information provided at the end of this policy.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">7. Third-Party Links</h2>
+                <p className="text-muted-foreground">
+                  Our website may contain links to third-party websites. This Privacy Policy does not apply to those third-party websites. 
+                  We encourage you to review the privacy policies of any third-party websites you visit.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">8. Changes to This Policy</h2>
+                <p className="text-muted-foreground">
+                  We may update this Privacy Policy from time to time. We will notify you of any material changes by posting the updated policy 
+                  on this page with the effective date. We encourage you to review this Privacy Policy periodically.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">9. Contact Information</h2>
+                <p className="text-muted-foreground">
+                  If you have any questions about this Privacy Policy, please contact us at:
+                </p>
+                <p className="text-muted-foreground mt-2">
+                  PetWise<br />
+                  Email: privacy@petwise.com<br />
+                  Last Updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                </p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default PrivacyPolicyPage;
+
+==================================================
+FILE: src/pages/TermsOfServicePage.tsx
+==================================================
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { Card } from "@/components/ui/card";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink } from "@/components/ui/breadcrumb";
+
+const TermsOfServicePage = () => {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 py-8">
+        <div className="container">
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/terms-of-service">Terms of Service</BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          
+          <h1 className="text-3xl font-serif font-bold my-6">Terms of Service</h1>
+          
+          <Card className="p-6">
+            <div className="space-y-6">
+              <p className="text-sm text-muted-foreground mb-4">Last updated: 2025</p>
+
+              <div>
+                <h2 className="text-xl font-semibold mb-3">1. Acceptance of Terms</h2>
+                <p className="text-muted-foreground">
+                  By accessing or using the GreenSpace website, you agree to be bound by these Terms of Service and our Privacy Policy. 
+                  If you do not agree to these terms, please do not use our website.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">2. Services Provided</h2>
+                <p className="text-muted-foreground mb-2">
+                  GreenSpace offers information and guidance related to plant care, gardening, and botany. The content provided is for 
+                  informational purposes only and should not be considered professional botanist advice.
+                </p>
+                <p className="text-muted-foreground">
+                  Website content is provided for reference only and does not offer any real guarantees.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">3. User Conduct</h2>
+                <p className="text-muted-foreground mb-3">
+                  Users agree to use the website in a manner consistent with all applicable laws and regulations. Prohibited activities include but are not limited to:
+                </p>
+                <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
+                  <li>Violating any laws or regulations</li>
+                  <li>Infringing upon the rights of others</li>
+                  <li>Posting or distributing harmful content</li>
+                  <li>Interfering with the proper functioning of the website</li>
+                </ul>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">4. Intellectual Property</h2>
+                <p className="text-muted-foreground mb-3">
+                  All content on this website, including text, images, graphics, and logos, is the property of GreenSpace and is protected by copyright and trademark laws.
+                </p>
+                <p className="text-muted-foreground">
+                  All trademarks, copyrights, and other intellectual property displayed on the website belong to their respective owners. This website does not claim ownership of any third-party content.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">5. Limitation of Liability</h2>
+                <p className="text-muted-foreground">
+                  GreenSpace shall not be liable for any damages arising from the use or inability to use the website or the information contained herein.
+                </p>
+              </div>
+              
+              <div>
+                <h2 className="text-xl font-semibold mb-3">6. Changes to Terms</h2>
+                <p className="text-muted-foreground">
+                  We reserve the right to modify these terms at any time. Continued use of the website after changes constitutes acceptance of the new terms.
+                </p>
+              </div>
+
+              <div>
+                <h2 className="text-xl font-semibold mb-3">7. Governing Law</h2>
+                <p className="text-muted-foreground">
+                  These terms shall be governed by and construed in accordance with the laws of the jurisdiction in which GreenSpace operates.
+                </p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default TermsOfServicePage;
+
+==================================================
+FILE: src/types/article.ts
+==================================================
+export interface ArticleSection {
+  title: string;
+  points?: string[];
+  instruction?: string;
+  step?: string;
+}
+
+export interface ArticleContent {
+  introduction: string;
+  sections?: ArticleSection[];
+  key_considerations?: string[];
+  common_positions?: Array<{
+    position: string;
+    meaning: string;
+    context: string;
+  }>;
+  transition_timeline?: Record<string, string>;
+  training_steps?: Array<{
+    step: string;
+    instruction: string;
+  }>;
+  basic_kit_items?: Array<{
+    category: string;
+    items: string[];
+  }>;
+  benefits?: string[];
+  solution_types?: Array<{
+    type: string;
+    features: string[];
+    placement: string;
+  }>;
+  common_symptoms?: Record<string, string[]>;
+  management_strategies?: Array<{
+    approach: string;
+    suggestions: string[];
+  }>;
+  care_overview?: Record<string, string>;
+  [key: string]: unknown;
+}
+
+export interface Article {
+  article_id: string;
+  slug?: string;
+  category: string;
+  subcategory: string;
+  title: string;
+  meta_description: string;
+  content: ArticleContent;
+  author: string;
+  read_time: string;
+  tags: string[];
+  last_updated: string;
+  published_date: string;
+  image?: string;
+}
+
+export type CategoryType = 
+  | "Indoor Plants" 
+  | "Succulents" 
+  | "Plant Care" 
+  | "Pest Control" 
+  | "Propagation" 
+  | "Light" 
+  | "Tools" 
+  | "Beginners";
+
+export const categoryColors: Record<string, string> = {
+  "Indoor Plants": "bg-green-100 text-green-800",
+  "Succulents": "bg-emerald-100 text-emerald-800",
+  "Plant Care": "bg-blue-100 text-blue-800",
+  "Pest Control": "bg-red-100 text-red-800",
+  "Propagation": "bg-purple-100 text-purple-800",
+  "Light": "bg-yellow-100 text-yellow-800",
+  "Tools": "bg-orange-100 text-orange-800",
+  "Beginners": "bg-teal-100 text-teal-800",
+};
+
+export const categoryIcons: Record<string, string> = {
+  "Indoor Plants": "🪴",
+  "Succulents": "🌵",
+  "Plant Care": "💧",
+  "Pest Control": "🐛",
+  "Propagation": "✂️",
+  "Light": "☀️",
+  "Tools": "🛠️",
+  "Beginners": "🌱",
+};
+
